@@ -1,5 +1,5 @@
 ┌─ Terraspin Plan Analysis ──────────────────────────────────┐
-│  1 resources  ·  terraform 1.16.5
+│  1 resources  ·  terraform 1.16.6
 └────────────────────────────────────────────────────────────┘
 
   Overall Risk  CRITICAL (score: 85)

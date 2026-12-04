@@ -4,7 +4,7 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 
 ## Provenance
 
-- Terraform: 1.16.5 (updated by scripts/gen-aws-fixtures.sh)
+- Terraform: 1.16.6 (updated by scripts/gen-aws-fixtures.sh)
 - AWS provider: 6.69.1 (pinned exactly in every scenario)
 - Generation: `scripts/gen-aws-fixtures.sh` runs `init -backend=false`, `plan -refresh=false`, then removes the volatile `timestamp` and sorts JSON keys with `jq -S`.
 - All scenario data uses `SYNTH_` names where identifiers are configurable. No account IDs, real ARNs, access keys, or machine paths are included.

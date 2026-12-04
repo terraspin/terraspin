@@ -109,5 +109,5 @@
       "type": "aws_s3_bucket_policy"
     }
   ],
-  "terraform_version": "1.16.5"
+  "terraform_version": "1.16.6"
 }
