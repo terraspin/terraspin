@@ -13,7 +13,7 @@ The following is the complete output captured from that command:
 === sg_open_ssh_world ===
 
 ┌─ Terraspin Plan Analysis ──────────────────────────────────┐
-│  1 resources  ·  terraform 1.16.5
+│  1 resources  ·  terraform 1.16.6
 └────────────────────────────────────────────────────────────┘
 
   Overall Risk  CRITICAL (score: 85)
@@ -76,7 +76,7 @@ The following is the complete output captured from that command:
 === rds_insecure ===
 
 ┌─ Terraspin Plan Analysis ──────────────────────────────────┐
-│  1 resources  ·  terraform 1.16.5
+│  1 resources  ·  terraform 1.16.6
 └────────────────────────────────────────────────────────────┘
 
   Overall Risk  HIGH (score: 60)
@@ -142,7 +142,7 @@ The following is the complete output captured from that command:
 === eks_public_endpoint ===
 
 ┌─ Terraspin Plan Analysis ──────────────────────────────────┐
-│  1 resources  ·  terraform 1.16.5
+│  1 resources  ·  terraform 1.16.6
 └────────────────────────────────────────────────────────────┘
 
   Overall Risk  HIGH (score: 60)
@@ -204,7 +204,7 @@ The following is the complete output captured from that command:
 === sg_clean ===
 
 ┌─ Terraspin Plan Analysis ──────────────────────────────────┐
-│  1 resources  ·  terraform 1.16.5
+│  1 resources  ·  terraform 1.16.6
 └────────────────────────────────────────────────────────────┘
 
   Overall Risk  LOW (score: 25)
