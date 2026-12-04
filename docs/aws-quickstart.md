@@ -9,10 +9,10 @@ Use Terraspin to review a Terraform plan before applying it. The built-in AWS ru
 
 ## Install a release binary
 
-This example uses the older `v0.1.0` release so the CI example can pin a release that is more than 14 days old. Check [GitHub Releases](https://github.com/terraspin/terraspin/releases) for available versions.
+Check [GitHub Releases](https://github.com/terraspin/terraspin/releases) for available versions.
 
 ```bash
-VERSION=v0.1.0
+VERSION=v0.3.0
 ASSET="terraspin_${VERSION#v}_linux_amd64.tar.gz"
 curl -fLO "https://github.com/terraspin/terraspin/releases/download/${VERSION}/${ASSET}"
 curl -fLO "https://github.com/terraspin/terraspin/releases/download/${VERSION}/checksums.txt"
@@ -32,7 +32,7 @@ terraform show -json plan.tfplan > plan.json
 terraspin --no-ai plan.json
 ```
 
-`Policy findings` identify the matching rule, severity, resource address, message, and suggested fix. The overall score and tier summarize the plan risk; use the finding details to decide what to change or explicitly accept.
+`Policy findings` identify the matching rule, severity, resource address, message, and suggested fix. Built-in AWS rules and `Policy findings` are available since v0.3.0. The overall score and tier summarize the plan risk; use the finding details to decide what to change or explicitly accept.
 
 Use a nonzero exit code to block high-risk plans in CI:
 
