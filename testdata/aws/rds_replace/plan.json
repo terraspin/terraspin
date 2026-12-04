@@ -355,7 +355,7 @@
       "type": "aws_db_instance"
     }
   ],
-  "terraform_version": "1.16.5",
+  "terraform_version": "1.16.6",
   "variables": {
     "db_password": {
       "value": "SYNTH_DB_PASSWORD_DO_NOT_USE"

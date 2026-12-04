@@ -269,5 +269,5 @@
       "type": "aws_eks_cluster"
     }
   ],
-  "terraform_version": "1.16.5"
+  "terraform_version": "1.16.6"
 }

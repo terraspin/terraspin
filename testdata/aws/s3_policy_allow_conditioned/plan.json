@@ -1,0 +1,113 @@
+{
+  "applyable": true,
+  "complete": true,
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "expressions": {
+          "access_key": {
+            "constant_value": "test"
+          },
+          "region": {
+            "constant_value": "us-east-1"
+          },
+          "secret_key": {
+            "constant_value": "test"
+          },
+          "skip_credentials_validation": {
+            "constant_value": true
+          },
+          "skip_metadata_api_check": {
+            "constant_value": true
+          },
+          "skip_region_validation": {
+            "constant_value": true
+          },
+          "skip_requesting_account_id": {
+            "constant_value": true
+          }
+        },
+        "full_name": "registry.terraform.io/hashicorp/aws",
+        "name": "aws",
+        "version_constraint": "6.69.1"
+      }
+    },
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket_policy.allow_conditioned",
+          "expressions": {
+            "bucket": {
+              "constant_value": "synth-s3-allow-conditioned"
+            },
+            "policy": {}
+          },
+          "mode": "managed",
+          "name": "allow_conditioned",
+          "provider_config_key": "aws",
+          "schema_version": 0,
+          "type": "aws_s3_bucket_policy"
+        }
+      ]
+    }
+  },
+  "errored": false,
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket_policy.allow_conditioned",
+          "identity": {
+            "account_id": null,
+            "bucket": null,
+            "region": null
+          },
+          "identity_schema_version": 0,
+          "mode": "managed",
+          "name": "allow_conditioned",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {},
+          "type": "aws_s3_bucket_policy",
+          "values": {
+            "bucket": "synth-s3-allow-conditioned",
+            "policy": "{\"Statement\":[{\"Action\":\"s3:GetObject\",\"Condition\":{\"StringEquals\":{\"aws:SourceVpce\":\"SYNTH_VPCE\"}},\"Effect\":\"Allow\",\"Principal\":\"*\",\"Resource\":\"SYNTH_S3_ALLOW_CONDITIONED/*\"}],\"Version\":\"2012-10-17\"}",
+            "region": "us-east-1"
+          }
+        }
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket_policy.allow_conditioned",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "bucket": "synth-s3-allow-conditioned",
+          "policy": "{\"Statement\":[{\"Action\":\"s3:GetObject\",\"Condition\":{\"StringEquals\":{\"aws:SourceVpce\":\"SYNTH_VPCE\"}},\"Effect\":\"Allow\",\"Principal\":\"*\",\"Resource\":\"SYNTH_S3_ALLOW_CONDITIONED/*\"}],\"Version\":\"2012-10-17\"}",
+          "region": "us-east-1"
+        },
+        "after_identity": {
+          "account_id": null,
+          "bucket": null,
+          "region": null
+        },
+        "after_sensitive": {},
+        "after_unknown": {
+          "id": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "mode": "managed",
+      "name": "allow_conditioned",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_s3_bucket_policy"
+    }
+  ],
+  "terraform_version": "1.16.6"
+}
