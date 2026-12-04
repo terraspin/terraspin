@@ -140,5 +140,5 @@
       "type": "aws_ebs_volume"
     }
   ],
-  "terraform_version": "1.16.5"
+  "terraform_version": "1.16.6"
 }

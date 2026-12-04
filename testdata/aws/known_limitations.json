@@ -1,0 +1,37 @@
+{
+  "iam_deny_all": {
+    "false_positive": [
+      "AWS-IAM-001"
+    ]
+  },
+  "iam_split_statements": {
+    "false_positive": [
+      "AWS-IAM-001"
+    ]
+  },
+  "s3_pab_partial": {
+    "false_negative": [
+      "AWS-S3-001"
+    ]
+  },
+  "s3_policy_allow_conditioned": {
+    "false_positive": [
+      "AWS-S3-002"
+    ]
+  },
+  "s3_policy_deny_tls": {
+    "false_positive": [
+      "AWS-S3-002"
+    ]
+  },
+  "sg_ingress_rule_range_world": {
+    "false_negative": [
+      "AWS-SG-007"
+    ]
+  },
+  "sg_ingress_rule_udp_22": {
+    "false_positive": [
+      "AWS-SG-005"
+    ]
+  }
+}
