@@ -1,5 +1,5 @@
 {
-  "terraform_version": "1.16.5",
+  "terraform_version": "1.16.6",
   "resource_counts": {
     "create": 1,
     "delete": 0,

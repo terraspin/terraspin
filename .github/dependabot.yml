@@ -7,10 +7,13 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     open-pull-requests-limit: 5
-    # Menunggu evaluasi update mayor mcp-go.
+    # Pending evaluation of the mcp-go major update.
     ignore:
       - dependency-name: github.com/mark3labs/mcp-go
         update-types: ["version-update:semver-major"]
+    groups:
+      aws-sdk:
+        patterns: ["github.com/aws/*"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -19,3 +22,7 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

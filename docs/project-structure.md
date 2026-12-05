@@ -3,7 +3,7 @@
 ```
 cmd/terraspin/     CLI entry points (main, serve, diff)
 internal/
-  ai/              LLM providers (Claude, OpenAI, Ollama) + preprocessing
+  ai/              LLM providers (Bedrock, Claude, OpenAI, Ollama) + preprocessing
   analyzer/        Risk scorer + blast radius dependency graph
   config/          .terraspin.yml loading + rule evaluation
   diff/            Environment diff comparison
@@ -27,7 +27,11 @@ testdata/          Terraform plan fixtures for testing
 
 ### `ai`
 - `claude.go` — Anthropic Claude API client
-- `providers.go` — OpenAI + Ollama clients, `QueryLLM()` router, `Narrative` type, prompt builder, rule-based fallback
+- `openai.go` / `ollama.go` — OpenAI and Ollama API clients
+- `bedrock.go` — AWS Bedrock Converse client (`bedrockProvider`)
+- `provider.go` — `Provider` interface and the provider registry (`registerProvider`, `Lookup`, `Names`)
+- `providers.go` — `Narrative` type, prompt builder, rule-based fallback, `SanitizeNarrative`
+- `executor.go` — `Execute` with per-attempt timeout and bounded retries
 - `preprocess.go` — sensitive value redaction
 
 ### `analyzer`

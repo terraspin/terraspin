@@ -1,32 +1,35 @@
 # 🌀 Terraspin
 
-**Understand your infrastructure changes before you apply them.**
+Terraspin analyzes `terraform show -json` output and reports a risk score, blast radius, and policy findings.
 
-Terraspin is a CLI that reads `terraform show -json` output and produces a deterministic risk analysis. It can optionally request an LLM narrative when LLM use is explicitly enabled.
+[![Release](https://img.shields.io/github/v/release/terraspin/terraspin)](https://github.com/terraspin/terraspin/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/terraspin/terraspin/ci.yml?branch=main)](https://github.com/terraspin/terraspin/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/terraspin/terraspin)](LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/terraspin/terraspin)](go.mod)
 
-```text
-$ terraspin --no-ai testdata/plan.json
+![Terraspin analyzing a plan with a public SSH rule](docs/assets/demo.webp)
 
-  Overall Risk  CRITICAL (score: 100)
+- **Reads plans, not code** — the only input is `terraform show -json` output.
+- **Reports what matters** — a 0–100 risk score per change, blast radius, and 19 built-in AWS rules.
+- **No AWS calls, no silent uploads** — nothing is sent anywhere unless you enable an LLM provider or CI/Slack output.
 
-  1 to create  ·  1 to update  ·  1 to delete  ·  1 to replace
+## Install
 
-──── Critical & High Risk Changes ────────────────────────────
+`brew install terraspin/tap/terraspin`
 
-  [CRITICAL 100.0]  aws_db_instance.primary  →  DELETE
-  [CRITICAL 100.0]  aws_security_group.web  →  REPLACE
+## Quick start
 
-  Blast radius summary
-  No cascading dependencies detected
+```bash
+git clone https://github.com/terraspin/terraspin
+cd terraspin
+terraspin --no-ai testdata/aws/sg_open_ssh_world/plan.json
 ```
-
-This example is the current text output for `testdata/plan.json` with `--no-ai`.
 
 ## Features
 
 - **Risk scoring** — deterministic 0–100 score per resource and overall tier (`critical`, `high`, `medium`, `low`)
 - **Blast radius analysis** — traverses Terraform root-module expression references
-- **Optional AI narrative** — Claude, OpenAI, or local Ollama when configured or selected with `--llm`
+- **Optional AI narrative** — Claude, OpenAI, Bedrock, or local Ollama when configured or selected with `--llm`
 - **Policy rules** — embedded AWS checks and organization-specific policies in `.terraspin.yml`
 - **CI integration** — `--fail-on`, PR/MR comments, and Slack notifications
 - **MCP server** — run as a Model Context Protocol server for AI coding assistants
@@ -41,7 +44,7 @@ This example is the current text output for `testdata/plan.json` with `--no-ai`.
 - Custom rules support literal list indexes and one `[*]` wildcard, but not regular-expression matching.
 - Built-in AWS rules inspect plan values only; missing, `null`, and unknown values do not match an explicit expected value.
 
-Terraspin includes built-in AWS rules for security groups, RDS, EBS, KMS, and EKS. They are active by default and can be disabled per rule in configuration. See [Built-in AWS rules](docs/aws-rules.md) for checks, remediations, and limits.
+Terraspin includes built-in AWS rules for security groups, S3, IAM, RDS, EBS, KMS, and EKS. They are active by default and can be disabled per rule in configuration. See [Built-in AWS rules](docs/aws-rules.md) for checks, remediations, and limits.
 
 ## Install
 
@@ -71,6 +74,36 @@ ANTHROPIC_API_KEY="..." terraspin --llm claude plan.json
 
 → [Getting started](docs/getting-started.md)
 
+## AWS
+
+Terraspin evaluates built-in checks for AWS security groups, S3, IAM, RDS, EBS, KMS, and EKS. See [the AWS rule catalog](docs/aws-rules.md) for the checks, remediations, and limitations.
+
+```bash
+terraform plan -out=plan.tfplan
+terraform show -json plan.tfplan > plan.json
+terraspin --no-ai plan.json
+```
+
+A public SSH rule produces this text output:
+
+```text
+Overall Risk  CRITICAL (score: 85)
+
+──── Policy findings ─────────────────────────────────────────
+
+  [CRITICAL] AWS-SG-001 aws_security_group.open_ssh_world: SSH is open to the internet.
+```
+
+Disable an individual built-in rule in `.terraspin.yml`:
+
+```yaml
+disable_rules: [AWS-SG-001]
+```
+
+For an AWS-hosted LLM narrative, use `--llm bedrock --model <model-id>` with your AWS credential chain. [Bedrock setup and rule configuration](docs/configuration.md#analyze-llm-behavior)
+
+→ [AWS quickstart](docs/aws-quickstart.md) · [Fixture demo](docs/demo.md)
+
 ## Documentation
 
 | Document                                       | Content                                            |
@@ -92,7 +125,7 @@ plan.json → ParsePlan() → RedactSensitive() → ScorePlan() → EvaluateRule
                                                       ↓
                                           AnalyzeBlastRadius()
                                                       ↓
-                           optional BuildAnalysisPrompt() → QueryLLM()
+                           optional buildLLMNarrative() → BuildAnalysisPrompt() → ai.Execute()
                                                       ↓
                                           FormatText/JSON/Markdown → output
 ```
