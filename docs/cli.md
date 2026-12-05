@@ -25,7 +25,7 @@ terraform plan -json | terraspin [flags]
 | `--format`       | `text`   | Output format: `text`, `json`, `markdown`                   |
 | `--fail-on`      | _(none)_ | Exit 1 if risk >= tier: `critical`, `high`, `medium`, `low` |
 | `--no-ai`        | `false`  | Rule-based only, skip LLM call                              |
-| `--llm`          | `claude` | LLM provider: `claude`, `openai`, `ollama`                  |
+| `--llm`          | `claude` | LLM provider: `bedrock`, `claude`, `openai`, `ollama`    |
 | `--model`        | _(none)_ | Model name (provider default if empty)                      |
 | `--ollama-host`  | `http://localhost:11434` | Ollama host URL                                |
 | `-v`             | `false`  | Show all risk tiers including medium and low                |

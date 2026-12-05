@@ -1,6 +1,6 @@
 # Security Model
 
-This is a code-derived model of Terraspin v0.2.x, not a guarantee. **[VERIFIED]** statements cite the implementation or tests; **[NOT VERIFIED]** statements identify limits not covered by a dedicated security test. Code references use stable file and symbol names rather than line numbers. Earlier releases (v0.1.0) behave differently; see [SECURITY.md](../SECURITY.md).
+This is a code-derived model of Terraspin v0.3.x, not a guarantee. **[VERIFIED]** statements cite the implementation or tests; **[NOT VERIFIED]** statements identify limits not covered by a dedicated security test. Code references use stable file and symbol names rather than line numbers. Earlier releases (v0.1.0) behave differently; see [SECURITY.md](../SECURITY.md).
 
 ## Trust Boundaries
 
@@ -14,6 +14,22 @@ This is a code-derived model of Terraspin v0.2.x, not a guarantee. **[VERIFIED]*
 - **[VERIFIED]** `cmd/terraspin.buildLLMNarrative` and `internal/ai.BuildAnalysisPrompt` send analyze risk data, resource addresses, actions, tiers, and affected-resource counts—not attribute maps. `internal/diff.BuildDiffPrompt` sends labels, resource address/type/status, and changed-attribute counts—not attribute values or Terraform versions. `cmd/terraspin.TestCLIPayloadsExcludeAttributeValuesIncludingSystem`, `TestCLIOpenAIAndOllamaPayloadsExcludeAttributeValues`, and `internal/diff.TestBuildDiffPromptExcludesPlanVersions` cover these payloads.
 - **[VERIFIED]** `internal/ai.bedrockProvider.Query` sends `SystemPrompt` as a Bedrock system text block and the user prompt as one user message; its AWS SDK request is SigV4-signed. `internal/ai.QueryClaude` sends `SystemPrompt` in Anthropic's `system` field and an API key in `x-api-key`. `internal/ai.QueryOpenAI` sends the same system prompt as a system message and uses `Authorization: Bearer`. `internal/ai.QueryOllama` sends only its user prompt—no system field and no API-key header. `cmd/terraspin.assertProviderPayloads` tests these differences.
 - **[VERIFIED]** `internal/ai.BuildAnalysisPrompt` and `internal/diff.BuildDiffPrompt` pass resource addresses through `internal/safetext.SafeAddress`; invalid addresses become `<invalid-address>`, while invalid indexed keys become `["<redacted-key>"]`. `internal/safetext.TestSafeAddress` and `cmd/terraspin.TestCLIPayloadsSanitizeHostileAddresses` cover direct validation and recorded analyze/diff request payloads.
+
+## Bedrock Provider
+
+- **[VERIFIED]** `internal/ai.bedrockProvider` (`internal/ai/bedrock.go`) loads AWS credentials exclusively through the AWS SDK default credential chain (`config.LoadDefaultConfig`). It declares no Terraspin-owned credential environment variable: `NeedsKey()` returns `false` and `KeyEnv()` returns `""`, and `cmd/terraspin.buildLLMNarrative` reads API keys only from the provider-declared `KeyEnv()` returned by `ai.Lookup`. `TestBedrockRejectsMissingAWSConfigurationWithoutRequest` covers missing region and missing credentials and asserts no network request is sent.
+- **[VERIFIED]** Bedrock requires an explicit model: `bedrockProvider.Query` rejects an empty `request.Model` with `bedrock: model is required; set --model or llm.model` before any AWS call. `TestBedrockRejectsMissingModelWithoutRequest` covers this without a request.
+- **[VERIFIED]** SDK retries are disabled: the AWS configuration is loaded with `config.WithRetryMaxAttempts(1)`. `TestBedrockRetriesHTTPStatusThroughExecutor` shows `internal/ai.Execute` remains the retry owner (a 429 is retried once, a 400 is not retried, a 500 reaches the executor attempt limit).
+- **[VERIFIED]** Smithy HTTP transport errors are mapped to `internal/ai.HTTPError` (`errors.As` against `smithyhttp.ResponseError`) with the response status code, so Bedrock HTTP failures take the same retry and error-body path as the other HTTP providers (`internal/ai.isRetryable`).
+- **[VERIFIED]** The Converse request sends the system prompt as one system text block and the user prompt as one user message, limits output to 1024 tokens (`InferenceConfig.MaxTokens`), and is SigV4-signed. `assertBedrockRequest` in `internal/ai/bedrock_test.go` asserts the message layout, `inferenceConfig.maxTokens = 1024`, and the `AWS4-HMAC-SHA256` authorization header.
+- **[VERIFIED]** Bedrock responses flow through the same output sanitization as other providers: `cmd/terraspin.buildLLMNarrative` applies `internal/ai.SanitizeNarrative` to the parsed narrative, which bounds strings, lists, and the total narrative (`TestSanitizeNarrative`). Prompt input passes through `internal/safetext.SafeAddress` and `SafeSegment` in `internal/ai.BuildAnalysisPrompt`.
+- **[NOT VERIFIED]** No dedicated test asserts the Bedrock `HTTPError` status code directly; the mapping is covered indirectly through `TestBedrockRetriesHTTPStatusThroughExecutor` retry behavior.
+
+## Provider Registry
+
+- **[VERIFIED]** `internal/ai.registry` holds one provider per name; `registerProvider` panics on duplicate names; `Lookup` and `Names` expose it. `TestProviderContract` asserts the registered name set is exactly `[bedrock claude ollama openai]` (sorted) and checks each provider's `Name`, `NeedsKey`, and `KeyEnv`.
+- **[VERIFIED]** `cmd/terraspin.buildLLMNarrative` resolves the configured provider via `ai.Lookup(provider)` and reads the API key only from the provider-declared `KeyEnv()`. Unknown provider names produce `unknownProviderError` listing all registered names; `TestProviderContractKeyRequirementsAndUnknownProvider` covers both the key requirements (Claude/OpenAI rejected without their key, Ollama allowed without one) and the unknown-provider error.
+- **[NOT VERIFIED]** No test covers `registerProvider` panicking on a duplicate provider name; duplicate names are rejected by the panic path in code only.
 
 ## Local and CI Outputs
 
@@ -55,7 +71,8 @@ This is a code-derived model of Terraspin v0.2.x, not a guarantee. **[VERIFIED]*
 - **[VERIFIED]** Values that Terraform does not mark sensitive remain visible in local diff and MCP `explain_change` output through `internal/ai.RedactSensitive`, `cmd/terraspin.formatDiffText` / `formatDiffMD`, and `mcp.handleExplainChange`.
 - **[VERIFIED]** Analyze and diff prompt resource addresses pass through `internal/safetext.SafeAddress` in `internal/ai.BuildAnalysisPrompt` and `internal/diff.BuildDiffPrompt`.
 - **[LIMIT]** Valid Terraform index keys still enter LLM prompts. Local stdout retains resource text and can display terminal escapes; LLM narrative has no Markdown/HTML escaping, so `@user` mentions remain possible in automated comments.
-- **[VERIFIED]** Release artifacts are currently unsigned: the `checksum` section remains active while the `signs` section in `.goreleaser.yml` is commented out.
+- **[VERIFIED]** `.goreleaser.yml` keeps the `signs` section commented out, so goreleaser does not sign release artifacts during a release run.
+- **[NOT VERIFIED]** Whether the `checksums.txt` published with a release carries any signature has not been verified for published releases; treat release binaries as unsigned unless a signature is confirmed for the specific release.
 
 ## Blast-Radius Limits
 

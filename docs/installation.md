@@ -6,7 +6,7 @@
 brew install terraspin/tap/terraspin
 ```
 
-The public `terraspin/homebrew-tap` repository contains `terraspin.rb` for release `v0.1.0`.
+The public `terraspin/homebrew-tap` repository contains the formula for the latest Terraspin release.
 
 ## Go install
 

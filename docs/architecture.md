@@ -7,7 +7,7 @@ plan.json → ParsePlan() → RedactSensitive() → ScorePlan() → EvaluateRule
                                                       ↓
                                           AnalyzeBlastRadius()
                                                       ↓
-                                          BuildAnalysisPrompt() → QueryLLM()
+                                          buildLLMNarrative() → BuildAnalysisPrompt() → ai.Execute()
                                                       ↓
                                           FormatText/JSON/Markdown → output
 ```
@@ -51,7 +51,7 @@ Values Terraform marks sensitive are redacted before LLM calls. The current prom
 | Package           | Responsibility                                               |
 | ----------------- | ------------------------------------------------------------ |
 | `parser`          | Terraform plan JSON → `PlanAST` struct tree                  |
-| `ai`              | LLM providers (Claude, OpenAI, Ollama), prompt building, narrative types, sensitive redaction |
+| `ai`              | LLM providers (Bedrock, Claude, OpenAI, Ollama), prompt building, narrative types, sensitive redaction |
 | `analyzer`        | Risk scoring algorithm, blast radius dependency graph        |
 | `config`          | `.terraspin.yml` loading, validation, rule evaluation        |
 | `formatter`       | Output formatting: terminal text, JSON, markdown             |
