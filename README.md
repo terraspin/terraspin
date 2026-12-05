@@ -117,6 +117,9 @@ For an AWS-hosted LLM narrative, use `--llm bedrock --model <model-id>` with you
 | [Development](docs/development.md)             | Build, test, lint, conventions                     |
 | [Security](SECURITY.md) and [Security Model](docs/security.md) | Reporting policy and current security boundaries |
 | [Contributing](docs/contributing.md)           | Setup, PR process, design principles               |
+| [AWS plan security review](docs/terraform-plan-security-review.md) | How to review a Terraform plan for AWS security risks before apply: what Terraspin checks, failing CI on high risk, custom rules, blast radius, and the MCP server |
+| [FAQ](docs/faq.md)                             | Short answers on risk scoring, CI gates, policy checks, the MCP server, LLM narratives, plan diffs, false positives, and sensitive-value redaction |
+| [Comparison with other tools](docs/comparison.md) | A sourced comparison of Terraspin with Checkov, Trivy, tfsec, and OPA/Conftest |
 
 ## How it works
 
