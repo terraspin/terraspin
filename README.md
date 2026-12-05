@@ -7,6 +7,8 @@ Terraspin analyzes `terraform show -json` output and reports a risk score, blast
 [![License](https://img.shields.io/github/license/terraspin/terraspin)](LICENSE)
 [![Go version](https://img.shields.io/github/go-mod/go-version/terraspin/terraspin)](go.mod)
 
+![Terraspin analyzing a plan with a public SSH rule](docs/assets/demo.webp)
+
 - **Reads plans, not code** — the only input is `terraform show -json` output.
 - **Reports what matters** — a 0–100 risk score per change, blast radius, and 19 built-in AWS rules.
 - **No AWS calls, no silent uploads** — nothing is sent anywhere unless you enable an LLM provider or CI/Slack output.
