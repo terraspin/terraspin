@@ -20,13 +20,13 @@ $ terraspin --no-ai testdata/plan.json
   No cascading dependencies detected
 ```
 
-This example is the current text output for `testdata/plan.json` with `--no-ai`.
+This excerpt is from the current text output for `testdata/plan.json` with `--no-ai`.
 
 ## Features
 
 - **Risk scoring** — deterministic 0–100 score per resource and overall tier (`critical`, `high`, `medium`, `low`)
 - **Blast radius analysis** — traverses Terraform root-module expression references
-- **Optional AI narrative** — Claude, OpenAI, or local Ollama when configured or selected with `--llm`
+- **Optional AI narrative** — Claude, OpenAI, Bedrock, or local Ollama when configured or selected with `--llm`
 - **Policy rules** — embedded AWS checks and organization-specific policies in `.terraspin.yml`
 - **CI integration** — `--fail-on`, PR/MR comments, and Slack notifications
 - **MCP server** — run as a Model Context Protocol server for AI coding assistants
@@ -41,7 +41,7 @@ This example is the current text output for `testdata/plan.json` with `--no-ai`.
 - Custom rules support literal list indexes and one `[*]` wildcard, but not regular-expression matching.
 - Built-in AWS rules inspect plan values only; missing, `null`, and unknown values do not match an explicit expected value.
 
-Terraspin includes built-in AWS rules for security groups, RDS, EBS, KMS, and EKS. They are active by default and can be disabled per rule in configuration. See [Built-in AWS rules](docs/aws-rules.md) for checks, remediations, and limits.
+Terraspin includes built-in AWS rules for security groups, S3, IAM, RDS, EBS, KMS, and EKS. They are active by default and can be disabled per rule in configuration. See [Built-in AWS rules](docs/aws-rules.md) for checks, remediations, and limits.
 
 ## Install
 
@@ -73,7 +73,7 @@ ANTHROPIC_API_KEY="..." terraspin --llm claude plan.json
 
 ## AWS
 
-Terraspin evaluates built-in checks for AWS security groups, RDS, EBS, KMS, and EKS. See [the AWS rule catalog](docs/aws-rules.md) for the checks, remediations, and limitations.
+Terraspin evaluates built-in checks for AWS security groups, S3, IAM, RDS, EBS, KMS, and EKS. See [the AWS rule catalog](docs/aws-rules.md) for the checks, remediations, and limitations.
 
 ```bash
 terraform plan -out=plan.tfplan
@@ -122,7 +122,7 @@ plan.json → ParsePlan() → RedactSensitive() → ScorePlan() → EvaluateRule
                                                       ↓
                                           AnalyzeBlastRadius()
                                                       ↓
-                           optional BuildAnalysisPrompt() → QueryLLM()
+                           optional buildLLMNarrative() → BuildAnalysisPrompt() → ai.Execute()
                                                       ↓
                                           FormatText/JSON/Markdown → output
 ```

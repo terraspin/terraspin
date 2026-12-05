@@ -95,7 +95,7 @@ Values Terraform marks sensitive are redacted before analysis. Values not marked
 
 Built-in rules are active by default, including without a `.terraspin.yml` file. Set `builtin_rules: false` to disable every built-in rule, or list IDs in `disable_rules` to disable individual rules. Unknown IDs fail validation and the error lists available built-in IDs. A custom rule cannot reuse a built-in ID.
 
-Built-in AWS rules cover security groups, RDS, EBS, KMS, and EKS. Disable individual rules by ID while leaving the remaining embedded rules active:
+Built-in AWS rules cover security groups, S3, IAM, RDS, EBS, KMS, and EKS. Disable individual rules by ID while leaving the remaining embedded rules active:
 
 ```yaml
 disable_rules:
@@ -202,4 +202,4 @@ Notifications fire when `SLACK_WEBHOOK_URL` (or the custom environment variable)
 - Automated tests lock Claude CLI `analyze` and `diff` payloads against synthetic attribute values, including the system field; treat the documented v0.1.x field list as version-specific.
 - Claude and OpenAI fail before sending a request when their required API key is absent. Bedrock fails before the invoke request when its model, AWS region, or AWS credentials are unavailable. Ollama does not require a key.
 - Rule paths allow one `[*]` wildcard but no regex. Only paths with the same wildcard prefix correlate; other wildcard conditions remain independent.
-- The built-in AWS policy set currently contains only the `AWS-SG-001` seed rule.
+- The built-in AWS policy set contains 19 rules across security groups, S3, IAM, RDS, EBS, KMS, and EKS; see [Built-in AWS rules](aws-rules.md).

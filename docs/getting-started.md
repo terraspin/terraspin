@@ -51,4 +51,4 @@ ANTHROPIC_API_KEY="..." terraspin --llm claude plan.json
 terraspin --llm ollama --ollama-host http://localhost:11434 plan.json
 ```
 
-For OpenAI, set `OPENAI_API_KEY` and select `--llm openai`. Analyze falls back to a rule-based narrative when an LLM call fails. `diff` instead prints the diff without an AI narrative when its LLM call fails.
+For Bedrock, select `--llm bedrock --model <model-id>`; it uses your AWS credential chain and region, requires an explicit model, and reads no Terraspin API-key variable. For OpenAI, set `OPENAI_API_KEY` and select `--llm openai`. Analyze falls back to a rule-based narrative when an LLM call fails. `diff` instead prints the diff without an AI narrative when its LLM call fails.
