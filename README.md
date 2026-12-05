@@ -1,26 +1,29 @@
 # 🌀 Terraspin
 
-**Understand your infrastructure changes before you apply them.**
+Terraspin analyzes `terraform show -json` output and reports a risk score, blast radius, and policy findings.
 
-Terraspin is a CLI that reads `terraform show -json` output and produces a deterministic risk analysis. It can optionally request an LLM narrative when LLM use is explicitly enabled.
+[![Release](https://img.shields.io/github/v/release/terraspin/terraspin)](https://github.com/terraspin/terraspin/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/terraspin/terraspin/ci.yml?branch=main)](https://github.com/terraspin/terraspin/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/terraspin/terraspin)](LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/terraspin/terraspin)](go.mod)
 
-```text
-$ terraspin --no-ai testdata/plan.json
+![Terraspin analyzing a plan with a public SSH rule](docs/assets/demo.webp)
 
-  Overall Risk  CRITICAL (score: 100)
+- **Reads plans, not code** — the only input is `terraform show -json` output.
+- **Reports what matters** — a 0–100 risk score per change, blast radius, and 19 built-in AWS rules.
+- **No AWS calls, no silent uploads** — nothing is sent anywhere unless you enable an LLM provider or CI/Slack output.
 
-  1 to create  ·  1 to update  ·  1 to delete  ·  1 to replace
+## Install
 
-──── Critical & High Risk Changes ────────────────────────────
+`brew install terraspin/tap/terraspin`
 
-  [CRITICAL 100.0]  aws_db_instance.primary  →  DELETE
-  [CRITICAL 100.0]  aws_security_group.web  →  REPLACE
+## Quick start
 
-  Blast radius summary
-  No cascading dependencies detected
+```bash
+git clone https://github.com/terraspin/terraspin
+cd terraspin
+terraspin --no-ai testdata/aws/sg_open_ssh_world/plan.json
 ```
-
-This excerpt is from the current text output for `testdata/plan.json` with `--no-ai`.
 
 ## Features
 
