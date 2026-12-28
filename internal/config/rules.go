@@ -172,6 +172,7 @@ func getNestedValue(data map[string]any, rawPath string) any {
 	return values[0]
 }
 
+// valuesEqual compares formatted values because YAML integers decode as int and JSON numbers as float64.
 func valuesEqual(a, b any) bool {
 	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
 }

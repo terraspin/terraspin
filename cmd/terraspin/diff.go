@@ -15,6 +15,7 @@ import (
 )
 
 func diffCmd(args []string) {
+	// flag.Parse stops at the first positional argument, so flags are separated first.
 	var flags, posArgs []string
 	for i := 0; i < len(args); i++ {
 		if args[i] == "--" {

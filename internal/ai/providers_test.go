@@ -360,7 +360,7 @@ func TestQueryOpenAI_httpError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// ponytail: can't override endpoint without changing providers.go or env vars.
+	// can't override endpoint without changing providers.go or env vars.
 	// Test through QueryLLM routing with a reachable but wrong host.
 	// The host test is in QueryOllama below.
 }
