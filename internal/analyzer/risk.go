@@ -52,7 +52,6 @@ type Finding struct {
 	Source      string `json:"source"`
 }
 
-// baseScore returns the base risk score for a change action.
 func baseScore(action parser.ChangeAction) float64 {
 	switch action {
 	case parser.ActionCreate:
@@ -73,8 +72,6 @@ type multiplierEntry struct {
 	multiplier float64
 }
 
-// resourceMultipliers maps resource type prefixes to risk multipliers.
-// ponytail: flat list, sorted by priority. Add patterns as new providers appear.
 var resourceMultipliers = []multiplierEntry{
 	{[]string{"aws_db_instance", "aws_rds_cluster", "aws_dynamodb_table", "google_sql_database_instance", "azurerm_mssql_database", "azurerm_cosmosdb_account"}, 3.0},
 	{[]string{"aws_route53_record", "google_dns_record_set", "azurerm_dns_"}, 2.5},
@@ -91,7 +88,6 @@ var resourceMultipliers = []multiplierEntry{
 	{[]string{"aws_lambda_function", "google_cloudfunctions_function", "azurerm_function_app"}, 1.2},
 }
 
-// resourceMultiplier returns the risk multiplier for a resource type.
 func resourceMultiplier(resourceType string) float64 {
 	for _, e := range resourceMultipliers {
 		for _, p := range e.patterns {
@@ -133,7 +129,6 @@ func ResourceCategory(resourceType string) string {
 	return "Other"
 }
 
-// tierFromScore maps a score to its risk tier.
 func tierFromScore(score float64) RiskTier {
 	switch {
 	case score >= 85:
@@ -190,7 +185,6 @@ func ScorePlan(ast *parser.PlanAST) *PlanScore {
 			continue
 		}
 		mult := resourceMultiplier(rc.Type)
-		// ponytail: aws_s3_bucket with force_destroy=true → 2.5× not 1.8×
 		if rc.Type == "aws_s3_bucket" {
 			fd := rc.After["force_destroy"]
 			if fd == nil {
@@ -229,7 +223,6 @@ func ApplyCustomRules(ps *PlanScore, ruleMatches []config.RuleMatchResult) {
 		return
 	}
 	findings := make(map[string]Finding, len(ruleMatches))
-	// Build map: address → highest severity from matched rules.
 	addrEscalation := make(map[string]RiskTier)
 	for _, m := range ruleMatches {
 		key := m.Address + "\x00" + m.RuleID
@@ -263,7 +256,6 @@ func ApplyCustomRules(ps *PlanScore, ruleMatches []config.RuleMatchResult) {
 		return left.RuleID < right.RuleID
 	})
 
-	// Apply escalations
 	for i := range ps.ResourceScores {
 		rs := &ps.ResourceScores[i]
 		if override, ok := addrEscalation[rs.Address]; ok && TierWeight(override) > TierWeight(rs.Tier) {
@@ -285,7 +277,6 @@ func ApplyCustomRules(ps *PlanScore, ruleMatches []config.RuleMatchResult) {
 		}
 	}
 
-	// Recalculate counts and overall
 	counts := make(map[RiskTier]int)
 	var topScore float64
 	var topTier RiskTier

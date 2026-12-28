@@ -13,7 +13,7 @@ type SlackWebhook struct {
 	WebhookURL string
 }
 
-// slackBlock represents a Block Kit block.
+// slackBlock represents a Slack Block Kit block.
 type slackBlock struct {
 	Type   string      `json:"type"`
 	Text   *slackText  `json:"text,omitempty"`

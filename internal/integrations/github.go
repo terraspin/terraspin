@@ -1,5 +1,4 @@
-// Package integrations provides GitHub PR comments, GitLab MR notes, Slack webhooks,
-// and the MCP server for AI coding assistants.
+// Package integrations provides GitHub PR comments, GitLab MR notes, and Slack webhooks.
 package integrations
 
 import (
@@ -10,7 +9,7 @@ import (
 	"strings"
 )
 
-// GitHubClient posts and updates PR comments (raw HTTP, no SDK).
+// GitHubClient posts and updates PR comments.
 type GitHubClient struct {
 	Token   string
 	Repo    string // "owner/repo"

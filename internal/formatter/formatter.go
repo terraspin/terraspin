@@ -10,24 +10,17 @@ import (
 	"github.com/terraspin/terraspin/internal/parser"
 )
 
-// ---------------------------------------------------------------------------
-// Text format
-// ---------------------------------------------------------------------------
-
-// FormatText renders the full analysis as colored terminal text.
+// FormatText renders the full analysis as terminal text.
 func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string]*analyzer.BlastRadius, narr *ai.Narrative, verbose bool) string {
 	var b strings.Builder
 
-	// Header
 	fmt.Fprintf(&b, "┌─ Terraspin Plan Analysis ──────────────────────────────────┐\n")
 	changed := len(ast.Changes)
 	fmt.Fprintf(&b, "│  %d resources  ·  terraform %s\n", changed, ast.TerraformVersion)
 	fmt.Fprintf(&b, "└────────────────────────────────────────────────────────────┘\n\n")
 
-	// Overall risk
 	fmt.Fprintf(&b, "  Overall Risk  %s (score: %.0f)\n\n", strings.ToUpper(string(score.Overall.Tier)), score.Overall.Score)
 
-	// Counts by action
 	counts := ast.CountByAction()
 	fmt.Fprintf(&b, "  %d to create  ·  %d to update  ·  %d to delete  ·  %d to replace\n\n",
 		counts["create"], counts["update"], counts["delete"], counts["replace"])
@@ -43,7 +36,6 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 		fmt.Fprintln(&b)
 	}
 
-	// Critical/high changes
 	hasCritical := false
 	for _, rs := range score.ResourceScores {
 		if rs.Tier == analyzer.TierCritical || rs.Tier == analyzer.TierHigh {
@@ -62,31 +54,25 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 		}
 	}
 
-	// Narrative
 	if narr != nil && narr.Summary != "" {
 		fmt.Fprintf(&b, "──── Analysis ────────────────────────────────────────────────\n\n")
 
-		// Infrastructure summary
 		if narr.InfraSummary != "" {
 			fmt.Fprintf(&b, "  Infrastructure summary\n  %s\n\n", narr.InfraSummary)
 		}
 
-		// Risk score & level
 		if narr.RiskScore != "" && narr.RiskLevel != "" {
 			fmt.Fprintf(&b, "  Risk score: %s  ·  Risk level: %s\n\n", narr.RiskScore, narr.RiskLevel)
 		}
 
-		// Resource change summary
 		if narr.ResourceChangeSummary != "" {
 			fmt.Fprintf(&b, "  Resource change summary\n  %s\n\n", narr.ResourceChangeSummary)
 		}
 
-		// Blast radius summary
 		if narr.BlastRadiusSummary != "" {
 			fmt.Fprintf(&b, "  Blast radius summary\n  %s\n\n", narr.BlastRadiusSummary)
 		}
 
-		// Critical findings
 		if len(narr.CriticalFindings) > 0 {
 			fmt.Fprintf(&b, "  Critical findings\n")
 			for _, f := range narr.CriticalFindings {
@@ -95,7 +81,6 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 			fmt.Fprintln(&b)
 		}
 
-		// Affected resources grouped by tier
 		if len(narr.AffectedByTier) > 0 {
 			fmt.Fprintf(&b, "  Affected resources by severity\n")
 			for _, g := range narr.AffectedByTier {
@@ -104,15 +89,12 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 			fmt.Fprintln(&b)
 		}
 
-		// Summary
 		fmt.Fprintf(&b, "  Summary\n  %s\n\n", narr.Summary)
 
-		// Risk assessment
 		if narr.RiskAssessment != "" {
 			fmt.Fprintf(&b, "  Risk assessment\n  %s\n\n", narr.RiskAssessment)
 		}
 
-		// Actionable recommendations
 		if len(narr.Recommendations) > 0 {
 			fmt.Fprintf(&b, "  Actionable recommendations\n")
 			for _, r := range narr.Recommendations {
@@ -121,12 +103,10 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 			fmt.Fprintln(&b)
 		}
 
-		// Rollback strategy
 		if narr.RollbackStrategy != "" {
 			fmt.Fprintf(&b, "  Rollback strategy\n  %s\n\n", narr.RollbackStrategy)
 		}
 
-		// Next steps
 		if len(narr.NextSteps) > 0 {
 			fmt.Fprintf(&b, "  Next steps\n")
 			for _, s := range narr.NextSteps {
@@ -136,7 +116,6 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 		}
 	}
 
-	// Verbose: show medium/low
 	if verbose {
 		fmt.Fprintf(&b, "\n──── Medium & Low Risk ──────────────────────────────────────\n\n")
 		for _, rs := range score.ResourceScores {
@@ -146,17 +125,12 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 		}
 	}
 
-	// Footer
 	fmt.Fprintf(&b, "\n──── %d critical  ·  %d high  ·  %d medium  ·  %d low ──────────\n",
 		score.Counts[analyzer.TierCritical], score.Counts[analyzer.TierHigh],
 		score.Counts[analyzer.TierMedium], score.Counts[analyzer.TierLow])
 
 	return b.String()
 }
-
-// ---------------------------------------------------------------------------
-// JSON format
-// ---------------------------------------------------------------------------
 
 // FormatJSON renders the analysis as structured JSON.
 func FormatJSON(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string]*analyzer.BlastRadius, narr *ai.Narrative) (string, error) {
@@ -189,10 +163,6 @@ func FormatJSON(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 	return string(raw), nil
 }
 
-// ---------------------------------------------------------------------------
-// Markdown format
-// ---------------------------------------------------------------------------
-
 // FormatMarkdown renders the analysis as GitHub-flavored markdown.
 func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string]*analyzer.BlastRadius, narr *ai.Narrative) string {
 	var b strings.Builder
@@ -217,27 +187,22 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 	}
 
 	if narr != nil {
-		// Infrastructure summary
 		if narr.InfraSummary != "" {
 			fmt.Fprintf(&b, "\n### Infrastructure Summary\n%s\n\n", narr.InfraSummary)
 		}
 
-		// Risk score & level
 		if narr.RiskScore != "" && narr.RiskLevel != "" {
 			fmt.Fprintf(&b, "### Risk\n**Score:** %s  ·  **Level:** %s\n\n", narr.RiskScore, narr.RiskLevel)
 		}
 
-		// Resource change summary
 		if narr.ResourceChangeSummary != "" {
 			fmt.Fprintf(&b, "### Resource Changes\n%s\n\n", narr.ResourceChangeSummary)
 		}
 
-		// Blast radius summary
 		if narr.BlastRadiusSummary != "" {
 			fmt.Fprintf(&b, "### Blast Radius\n%s\n\n", narr.BlastRadiusSummary)
 		}
 
-		// Critical findings
 		if len(narr.CriticalFindings) > 0 {
 			fmt.Fprintf(&b, "### ⚠ Critical Findings\n")
 			for _, f := range narr.CriticalFindings {
@@ -246,7 +211,6 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 			fmt.Fprintln(&b)
 		}
 
-		// Affected resources grouped by tier
 		if len(narr.AffectedByTier) > 0 {
 			fmt.Fprintf(&b, "### Affected Resources by Severity\n")
 			for _, g := range narr.AffectedByTier {
@@ -255,7 +219,6 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 			fmt.Fprintln(&b)
 		}
 
-		// Summary
 		fmt.Fprintf(&b, "\n### Summary\n%s\n\n", narr.Summary)
 
 		if len(narr.CriticalChanges) > 0 {
@@ -287,7 +250,6 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 		}
 	}
 
-	// Risk table
 	fmt.Fprintf(&b, "\n### Risk Breakdown\n\n")
 	fmt.Fprintf(&b, "| Tier | Count |\n|------|-------|\n")
 	for _, t := range []analyzer.RiskTier{analyzer.TierCritical, analyzer.TierHigh, analyzer.TierMedium, analyzer.TierLow} {
@@ -296,10 +258,6 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 
 	return b.String()
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func markdownCell(value string) string {
 	return strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ").Replace(value)

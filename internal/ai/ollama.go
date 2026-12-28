@@ -29,7 +29,7 @@ type ollamaResponse struct {
 	Tokens   int    `json:"eval_count"`
 }
 
-// QueryOllama sends a prompt to a local Ollama instance.
+// QueryOllama sends a prompt to the configured Ollama endpoint.
 func QueryOllama(ctx context.Context, host, model, prompt string) (string, int, error) {
 	response, err := (ollamaProvider{}).Query(ctx, Request{Model: model, Prompt: prompt, Extra: map[string]string{"ollama_host": host}})
 	return response.Text, response.Tokens, err

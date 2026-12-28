@@ -128,7 +128,6 @@ func CompareASTs(astA, astB *parser.PlanAST, labelA, labelB string) *DiffResult 
 		case inA && inB:
 			changes := diffAttrs(rcA.Before, rcB.Before, "")
 			if rcA.Action != rcB.Action || len(changes) > 0 || valuesDiffer(rcA.After, rcB.After) {
-				// Also diff after states for a fuller picture
 				afterChanges := diffAttrs(rcA.After, rcB.After, "")
 				changes = append(changes, afterChanges...)
 				result.Diffs = append(result.Diffs, ResourceDiff{
@@ -149,7 +148,6 @@ func CompareASTs(astA, astB *parser.PlanAST, labelA, labelB string) *DiffResult 
 		}
 	}
 
-	// Tally summary
 	for _, d := range result.Diffs {
 		switch d.Status {
 		case StatusAdded:
@@ -167,7 +165,6 @@ func CompareASTs(astA, astB *parser.PlanAST, labelA, labelB string) *DiffResult 
 	return result
 }
 
-// indexByAddress builds a map of address → ResourceChange.
 func indexByAddress(changes []parser.ResourceChange) map[string]parser.ResourceChange {
 	idx := make(map[string]parser.ResourceChange, len(changes))
 	for _, c := range changes {
@@ -176,7 +173,6 @@ func indexByAddress(changes []parser.ResourceChange) map[string]parser.ResourceC
 	return idx
 }
 
-// collectAddrs returns all unique addresses across both indexes, sorted.
 func collectAddrs(idxA, idxB map[string]parser.ResourceChange) []string {
 	seen := make(map[string]struct{}, len(idxA)+len(idxB))
 	for addr := range idxA {
@@ -188,8 +184,6 @@ func collectAddrs(idxA, idxB map[string]parser.ResourceChange) []string {
 	return slices.Sorted(maps.Keys(seen))
 }
 
-// diffAttrs compares two maps and returns a list of changed paths.
-// prefix is used for nested keys (e.g. "tags.Name").
 func diffAttrs(a, b map[string]any, prefix string) []AttributeDiff {
 	var changes []AttributeDiff
 	for _, k := range collectKeys(a, b) {
@@ -209,7 +203,6 @@ func diffAttrs(a, b map[string]any, prefix string) []AttributeDiff {
 			continue
 		}
 
-		// Recurse into nested maps
 		ma, okA := va.(map[string]any)
 		mb, okB := vb.(map[string]any)
 		if okA && okB {
@@ -228,7 +221,6 @@ func diffAttrs(a, b map[string]any, prefix string) []AttributeDiff {
 	return changes
 }
 
-// collectKeys returns all unique keys from both maps.
 func collectKeys(a, b map[string]any) []string {
 	seen := make(map[string]struct{}, len(a)+len(b))
 	for k := range a {
@@ -240,8 +232,6 @@ func collectKeys(a, b map[string]any) []string {
 	return slices.Sorted(maps.Keys(seen))
 }
 
-// valuesEqual compares two values using reflect.DeepEqual as fallback.
-// ponytail: fmt.Sprintf for cross-type comparison (int vs float64).
 func valuesEqual(a, b any) bool {
 	if a == nil && b == nil {
 		return true
@@ -249,7 +239,6 @@ func valuesEqual(a, b any) bool {
 	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
 }
 
-// valuesDiffer is the inverse of valuesEqual for the After check.
 func valuesDiffer(a, b map[string]any) bool {
 	if len(a) != len(b) {
 		return true
@@ -264,7 +253,6 @@ func valuesDiffer(a, b map[string]any) bool {
 	return false
 }
 
-// dedupChanges removes duplicate entries with the same path (prefers first).
 func dedupChanges(changes []AttributeDiff) []AttributeDiff {
 	seen := make(map[string]bool, len(changes))
 	out := make([]AttributeDiff, 0, len(changes))

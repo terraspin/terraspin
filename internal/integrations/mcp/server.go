@@ -41,13 +41,6 @@ Pass the full plan JSON as a string parameter for each tool call.`),
 	return s
 }
 
-// ---------------------------------------------------------------------------
-// Shared helpers
-// ---------------------------------------------------------------------------
-
-// planFromArgs parses plan JSON from the arguments map and runs the full analysis pipeline.
-// Returns the parsed AST, risk scores, blast radius, and any error.
-// Config is nil by default for MCP mode — rules are not applied unless explicitly loaded.
 func planFromArgs(args map[string]any) (*parser.PlanAST, *analyzer.PlanScore, map[string]*analyzer.BlastRadius, error) {
 	planJSON, ok := args["plan_json"].(string)
 	if !ok || planJSON == "" {
@@ -62,7 +55,6 @@ func planFromArgs(args map[string]any) (*parser.PlanAST, *analyzer.PlanScore, ma
 	ai.RedactSensitive(ast)
 	score := analyzer.ScorePlan(ast)
 
-	// Attempt to load configured and built-in rules from cwd and apply them.
 	cfg, cfgErr := config.Load(".terraspin.yml")
 	if cfgErr == nil && cfg != nil {
 		ruleMatches := config.EvaluateRules(cfg, ast)
@@ -75,7 +67,6 @@ func planFromArgs(args map[string]any) (*parser.PlanAST, *analyzer.PlanScore, ma
 	return ast, score, blast, nil
 }
 
-// textResult builds a CallToolResult with text content.
 func textResult(text string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
@@ -84,7 +75,6 @@ func textResult(text string) *mcp.CallToolResult {
 	}
 }
 
-// errorResult builds a CallToolResult with an error message.
 func errorResult(err error) *mcp.CallToolResult {
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
@@ -93,10 +83,6 @@ func errorResult(err error) *mcp.CallToolResult {
 		IsError: true,
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Tool: analyze_plan
-// ---------------------------------------------------------------------------
 
 func newAnalyzePlanTool() (mcp.Tool, server.ToolHandlerFunc) {
 	tool := mcp.NewTool("analyze_plan",
@@ -120,17 +106,14 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 	// the calling LLM will interpret the structured data).
 	var b strings.Builder
 
-	// Summary header
 	b.WriteString("## Terraspin Plan Analysis\n\n")
 	b.WriteString(fmt.Sprintf("**Overall Risk:** %s (score: %.0f)\n", string(score.Overall.Tier), score.Overall.Score))
 	b.WriteString(fmt.Sprintf("**Terraform:** %s\n\n", ast.TerraformVersion))
 
-	// Resource counts
 	counts := ast.CountByAction()
 	b.WriteString(fmt.Sprintf("**Changes:** %d create, %d update, %d delete, %d replace\n\n",
 		counts["create"], counts["update"], counts["delete"], counts["replace"]))
 
-	// Tier counts
 	b.WriteString(fmt.Sprintf("**Risk breakdown:** critical=%d, high=%d, medium=%d, low=%d\n\n",
 		score.Counts[analyzer.TierCritical], score.Counts[analyzer.TierHigh],
 		score.Counts[analyzer.TierMedium], score.Counts[analyzer.TierLow]))
@@ -146,7 +129,6 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 		b.WriteString("\n")
 	}
 
-	// Critical & high changes with blast radius
 	b.WriteString("### Critical & High Risk Changes\n\n")
 	for _, rs := range score.ResourceScores {
 		if rs.Tier == analyzer.TierCritical || rs.Tier == analyzer.TierHigh {
@@ -160,11 +142,9 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 		}
 	}
 
-	// Rollback strategy
 	b.WriteString("\n### Rollback Strategy\n\n")
 	b.WriteString(rollbackOneLiner)
 
-	// JSON summary for structured consumption
 	type riskEntry struct {
 		Address     string  `json:"address"`
 		Action      string  `json:"action"`
@@ -206,10 +186,6 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 
 	return textResult(b.String()), nil
 }
-
-// ---------------------------------------------------------------------------
-// Tool: get_blast_radius
-// ---------------------------------------------------------------------------
 
 func newGetBlastRadiusTool() (mcp.Tool, server.ToolHandlerFunc) {
 	tool := mcp.NewTool("get_blast_radius",
@@ -270,10 +246,6 @@ func handleGetBlastRadius(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	return textResult(b.String()), nil
 }
 
-// ---------------------------------------------------------------------------
-// Tool: explain_change
-// ---------------------------------------------------------------------------
-
 func newExplainChangeTool() (mcp.Tool, server.ToolHandlerFunc) {
 	tool := mcp.NewTool("explain_change",
 		mcp.WithDescription("Get a plain-English explanation of a single resource change in a terraform plan."),
@@ -301,7 +273,6 @@ func handleExplainChange(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 		return errorResult(fmt.Errorf("missing required argument: resource_address")), nil
 	}
 
-	// Find the resource change
 	var rc *parser.ResourceChange
 	for i := range ast.Changes {
 		if ast.Changes[i].Address == addr {
@@ -313,7 +284,6 @@ func handleExplainChange(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 		return textResult(fmt.Sprintf("Resource `%s` not found in the plan.", addr)), nil
 	}
 
-	// Find its risk score
 	var rs *analyzer.ResourceRiskScore
 	for i := range score.ResourceScores {
 		if score.ResourceScores[i].Address == addr {
@@ -379,17 +349,12 @@ func handleExplainChange(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 		b.WriteString("\nThis resource will be **permanently deleted**.\n")
 	}
 
-	// Blast radius
 	if br, ok := blast[addr]; ok && br.TotalAffected > 0 {
 		b.WriteString(fmt.Sprintf("\n### Impact\n\nBlast radius: %d resources affected.\n", br.TotalAffected))
 	}
 
 	return textResult(b.String()), nil
 }
-
-// ---------------------------------------------------------------------------
-// Tool: get_risk_summary
-// ---------------------------------------------------------------------------
 
 func newGetRiskSummaryTool() (mcp.Tool, server.ToolHandlerFunc) {
 	tool := mcp.NewTool("get_risk_summary",
@@ -450,10 +415,6 @@ func handleGetRiskSummary(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	return textResult(fmt.Sprintf("```json\n%s\n```", string(raw))), nil
 }
 
-// ---------------------------------------------------------------------------
-// Tool: suggest_rollback
-// ---------------------------------------------------------------------------
-
 func newSuggestRollbackTool() (mcp.Tool, server.ToolHandlerFunc) {
 	tool := mcp.NewTool("suggest_rollback",
 		mcp.WithDescription("Generate a structured rollback strategy for a terraform plan, optionally after a specific failure point."),
@@ -486,7 +447,6 @@ func handleSuggestRollback(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		b.WriteString("**Failure point:** not specified (general strategy)\n\n")
 	}
 
-	// Categorize changes by action
 	var deletes, creates, replaces, updates []string
 	for _, c := range ast.Changes {
 		switch c.Action {
@@ -501,7 +461,6 @@ func handleSuggestRollback(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		}
 	}
 
-	// General recovery steps
 	b.WriteString("### Recovery Steps\n\n")
 
 	if len(deletes) > 0 || len(replaces) > 0 {
@@ -531,14 +490,12 @@ func handleSuggestRollback(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		b.WriteString("   - Restore from backup if the resource is a database or stateful service.\n")
 	}
 
-	// ponytail: always show DB recovery, avoids duplicating prefix list from analyzer/risk.go
 	b.WriteString("\n### Database Recovery\n\n")
 	b.WriteString("If a database resource (RDS, DynamoDB, etc.) was affected:\n")
 	b.WriteString("- Verify the most recent automated snapshot exists\n")
 	b.WriteString("- Restore from snapshot: `aws rds restore-db-instance-from-db-snapshot`\n")
 	b.WriteString("- Update connection strings in dependent applications\n")
 
-	// General recommendation
 	b.WriteString("\n### Recommended Checks Before Recovery\n\n")
 	b.WriteString("- Verify the plan's `--fail-on` threshold was appropriate\n")
 	b.WriteString("- Check that the S3 backend (or remote state store) has versioning enabled\n")
@@ -548,5 +505,4 @@ func handleSuggestRollback(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 	return textResult(b.String()), nil
 }
 
-// ponytail: shared one-liner for rollback, reused across analyze_plan and suggest_rollback
 const rollbackOneLiner = "Apply the previous known-good Terraform state version. For destroyed resources, restore from the most recent backup or snapshot.\n"

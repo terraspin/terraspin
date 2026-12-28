@@ -62,12 +62,10 @@ func ParsePlan(data []byte) (*PlanAST, error) {
 		OutputChanges:    make(map[string]OutputChange, len(raw.OutputChanges)),
 	}
 
-	// Fill variables
 	for k, v := range raw.Variables {
 		ast.Variables[k] = Variable{Value: v.Value}
 	}
 
-	// Fill resource changes
 	for _, rc := range raw.ResourceChanges {
 		if rc.Mode != "managed" {
 			continue // skip data sources
@@ -106,7 +104,6 @@ func ParsePlan(data []byte) (*PlanAST, error) {
 		})
 	}
 
-	// Fill output changes
 	for k, oc := range raw.OutputChanges {
 		ast.OutputChanges[k] = OutputChange(oc)
 	}
