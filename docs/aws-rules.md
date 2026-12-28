@@ -28,13 +28,16 @@ Terraspin evaluates these embedded rules by default. They inspect Terraform plan
 
 - Missing, `null`, and unknown attributes do not match explicit expected values.
 - IAM and S3 policy checks use compact JSON substrings; non-compact JSON can evade detection.
-- `s3_policy_deny_tls`: a bucket policy `Deny` statement with `Principal` `*` still triggers AWS-S3-002 because the rule only matches the `"Principal":"*"` and `"Effect":"Allow"` JSON substrings and ignores the `Deny` effect.
+- `s3_policy_deny_tls`: AWS-S3-002 triggers because the `Deny` statement contains `"Principal":"*"` and a separate scoped `Allow` statement contains `"Effect":"Allow"`; policy-wide substring matching does not correlate fields by statement.
 - `s3_policy_allow_conditioned`: a wildcard-principal allow guarded by a `Condition` still triggers AWS-S3-002 because conditions are not inspected.
 - `iam_deny_all`: an IAM policy whose only statement is `Deny` with `Action` `*` and `Resource` `*` still triggers AWS-IAM-001 because the statement `Effect` is ignored.
 - `iam_split_statements`: `Action` `*` in one statement and `Resource` `*` in another still trigger AWS-IAM-001 because substrings are matched across the whole policy JSON.
 - `s3_pab_partial`: `block_public_policy=false` with `restrict_public_buckets=true` does not trigger AWS-S3-001 because the rule requires both flags to be `false`.
+- `s3_policy_aws_wildcard`: `Principal: { AWS: "*" }` does not trigger AWS-S3-002 because its encoded JSON is an object, not the literal `"Principal":"*"` substring.
+- `iam_wildcard_action_list`: `Action: ["*"]` does not trigger AWS-IAM-001 because the rule searches for the literal `"Action":"*"` substring.
 - `sg_ingress_rule_udp_22`: UDP port 22 from `0.0.0.0/0` triggers AWS-SG-005 because only `from_port` is checked, not `ip_protocol` or `to_port`.
-- `sg_ingress_rule_range_world`: TCP ports `0-65535` from `0.0.0.0/0` triggers no rule because AWS-SG-007 only matches `ip_protocol` `-1` and AWS-SG-005/AWS-SG-006 only match `from_port` 22/3389.
+- `sg_ingress_rule_range_world`: TCP ports `0-65535` from `0.0.0.0/0` trigger no rule because AWS-SG-007 only matches `ip_protocol` `-1`, while AWS-SG-005 and AWS-SG-006 require exact `from_port` values 22 and 3389.
+- `sg_ingress_rule_range_21_22`: TCP ports `21-22` from `0.0.0.0/0` do not trigger AWS-SG-005 because it checks `from_port` for exact equality with 22, not whether the range includes port 22.
 - `aws_security_group_rule` is not covered because ingress and egress need a third distinguishing condition.
 - A rule has at most two conditions.
 
