@@ -8,8 +8,6 @@ import (
 	"net/http"
 )
 
-// doJSON performs an authenticated JSON HTTP request and unmarshals the response.
-// ponytail: shared helper cuts ~30 lines across github/gitlab clients.
 func doJSON(method, url, token, tokenHeader string, payload, result any) error {
 	var body io.Reader
 	if payload != nil {

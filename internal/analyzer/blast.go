@@ -1,4 +1,3 @@
-// Package analyzer provides risk scoring and blast radius analysis for terraform plan changes.
 package analyzer
 
 import (
@@ -28,7 +27,6 @@ type BlastRadius struct {
 // AnalyzeBlastRadius computes blast radius for each changed resource using
 // the dependency graph. refs maps resource address → addresses it references.
 func AnalyzeBlastRadius(changes []parser.ResourceChange, refs map[string][]string) map[string]*BlastRadius {
-	// Build reverse deps: resource → set of resources that reference it
 	rev := make(map[string]map[string]bool)
 	for src, targets := range refs {
 		for _, t := range targets {
@@ -81,8 +79,8 @@ func AnalyzeBlastRadius(changes []parser.ResourceChange, refs map[string][]strin
 	return result
 }
 
-// ParseDependencyRefs reads the raw plan JSON and extracts resource-level
-// expression references from the configuration section.
+// ParseDependencyRefs reads raw plan JSON and extracts resource-level
+// expression references from root-module configuration.
 // Returns map of resource address → addresses it references.
 func ParseDependencyRefs(data []byte) map[string][]string {
 	var raw struct {
@@ -119,7 +117,6 @@ func ParseDependencyRefs(data []byte) map[string][]string {
 	return out
 }
 
-// isResourceRef returns true if the ref looks like a resource reference.
 func isResourceRef(ref string) bool {
 	if ref == "" || !strings.Contains(ref, ".") {
 		return false
@@ -142,7 +139,6 @@ func extractResourceAddr(ref string) string {
 	return strings.Join(parts[:len(parts)-1], ".")
 }
 
-// extractType pulls the resource type from a full address.
 func extractType(addr string) string {
 	if strings.HasPrefix(addr, "module.") {
 		parts := strings.Split(addr, ".")

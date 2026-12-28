@@ -22,7 +22,6 @@ func RedactSensitive(ast *parser.PlanAST) {
 	}
 }
 
-// redactMap walks the sensitive mirror and replaces marked values in data.
 func redactMap(data, sensitive map[string]any) {
 	if data == nil || sensitive == nil {
 		return

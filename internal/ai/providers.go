@@ -42,7 +42,6 @@ type PlanChangeSummary struct {
 }
 
 // BuildAnalysisPrompt creates a compact prompt for the LLM from plan data.
-// ponytail: structured prompt with exact JSON schema to maximise parse rate.
 func BuildAnalysisPrompt(changes []PlanChangeSummary, riskTier string, riskScore float64, counts map[string]int) string {
 	var b strings.Builder
 
@@ -69,8 +68,7 @@ Analyze this plan and return ONLY valid JSON with these exact keys:
 	return b.String()
 }
 
-// BuildRuleBasedNarrative creates a thorough narrative from plan data (no LLM call).
-// Produces a genuinely useful report without any AI dependency.
+// BuildRuleBasedNarrative creates a narrative from plan data without an LLM call.
 func BuildRuleBasedNarrative(riskTier string, riskScore float64, criticalChanges []string, infraSummary, resourceChangeSummary, blastRadiusSummary string, criticalFindings []string, affectedByTier []TierGroup, recs, nextSteps []string) *Narrative {
 	n := &Narrative{
 		Provider:              "rule-based",
@@ -97,8 +95,8 @@ func BuildRuleBasedNarrative(riskTier string, riskScore float64, criticalChanges
 	return n
 }
 
-// stripMarkdownFences removes surrounding ```json/``` or ~~~json/~~~ fences
-// and trims whitespace. Returns the inner text.
+// stripMarkdownFences removes surrounding Markdown code fences from provider output
+// and trims whitespace.
 func stripMarkdownFences(text string) string {
 	t := strings.TrimSpace(text)
 	for _, pair := range [][2]string{
@@ -119,8 +117,8 @@ func stripMarkdownFences(text string) string {
 	return t
 }
 
-// extractJSON pulls the first outermost JSON object from text, handling
-// markdown fences, whitespace, and surrounding prose.
+// extractJSON tries to extract a JSON object from text that may include markdown
+// fences, whitespace, or surrounding prose.
 func extractJSON(text string) (string, bool) {
 	t := stripMarkdownFences(text)
 
@@ -209,7 +207,7 @@ func boundedNarrativeString(value string, maximum int, remaining *int) string {
 
 // ParseNarrativeFromLLM tries to parse the LLM response as JSON narrative.
 // Handles markdown fences, surrounding prose, and whitespace.
-// Falls back to a generic narrative only on genuine parse failure.
+// Falls back when the response is invalid JSON or has no summary.
 func ParseNarrativeFromLLM(text string) *Narrative {
 	n := &Narrative{Provider: "llm"}
 

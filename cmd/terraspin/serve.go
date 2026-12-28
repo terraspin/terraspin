@@ -10,7 +10,6 @@ import (
 	"github.com/terraspin/terraspin/internal/integrations/mcp"
 )
 
-// serveCmd runs the MCP server.
 func serveCmd(args []string) {
 	var transport string
 	var port int
@@ -31,7 +30,7 @@ Flags:
   --host string        SSE host (default "localhost")
 `)
 	}
-	_ = fs.Parse(args) // ponytail: flag.ExitOnError handles errors; errcheck is noise
+	_ = fs.Parse(args)
 
 	s := mcp.NewServer()
 

@@ -15,8 +15,6 @@ import (
 )
 
 func diffCmd(args []string) {
-	// ponytail: pull boolean flags and --key=value flags from the front
-	// so stdlib flag.Parse doesn't stop at the first positional arg.
 	var flags, posArgs []string
 	for i := 0; i < len(args); i++ {
 		if args[i] == "--" {
@@ -108,7 +106,6 @@ Flags:
 		os.Exit(2)
 	}
 
-	// Generate AI analysis unless --no-ai
 	var narr *ai.Narrative
 	if !*noAI {
 		var llmErr error
@@ -123,7 +120,6 @@ Flags:
 		}
 	}
 
-	// Format and print output
 	switch *format {
 	case "json":
 		printDiffJSON(result, narr)
@@ -134,7 +130,6 @@ Flags:
 	}
 }
 
-// diffAI sends the diff to the LLM for analysis.
 func diffAI(result *diff.DiffResult, cfg *config.LLMConfig, provider, flagModel, ollamaHost string) (*ai.Narrative, error) {
 	apiKey := ""
 	if registered, ok := ai.Lookup(provider); ok {
@@ -191,7 +186,6 @@ func formatDiffText(result *diff.DiffResult, narr *ai.Narrative) string {
 		}
 	}
 
-	// List diffs by status
 	for _, status := range []diff.DiffStatus{diff.StatusModified, diff.StatusAdded, diff.StatusRemoved} {
 		var entries []diff.ResourceDiff
 		for _, d := range result.Diffs {
@@ -226,8 +220,6 @@ func formatDiffText(result *diff.DiffResult, narr *ai.Narrative) string {
 	return b.String()
 }
 
-// isBoolFlag returns true for flags that don't take a value argument.
-// ponytail: exact list of bool flags, keeps arg splitting simple.
 func isBoolFlag(name string) bool {
 	switch name {
 	case "--no-ai", "--verbose", "-v":

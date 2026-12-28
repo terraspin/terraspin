@@ -85,7 +85,7 @@ type RuleMatchResult struct {
 	Address     string `json:"address"`
 }
 
-// DefaultConfig returns a config with LLM defaults (the only defaults main.go needs).
+// DefaultConfig returns a config with LLM defaults.
 func DefaultConfig() *Config {
 	return &Config{
 		Version: 1,

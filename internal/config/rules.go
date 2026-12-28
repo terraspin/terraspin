@@ -57,22 +57,18 @@ func EvaluateRules(cfg *Config, ast *parser.PlanAST) []RuleMatchResult {
 	return results
 }
 
-// matchRule checks if a rule matches a resource change.
 func matchRule(rule Rule, rc parser.ResourceChange, workspace string) bool {
 	m := rule.Match
 
-	// Resource type glob match (exact when no wildcards)
 	if m.ResourceTypePattern != "" {
 		matched, _ := filepath.Match(m.ResourceTypePattern, rc.Type)
 		if !matched {
 			return false
 		}
 	}
-	// Action match
 	if m.Action != "" && string(rc.Action) != m.Action {
 		return false
 	}
-	// Workspace glob match
 	if m.WorkspacePattern != "" {
 		matched, _ := filepath.Match(m.WorkspacePattern, workspace)
 		if !matched {
@@ -164,7 +160,6 @@ func containsValue(value any, expected string) bool {
 	return false
 }
 
-// getNestedValue preserves the legacy helper used by existing tests.
 func getNestedValue(data map[string]any, rawPath string) any {
 	path, err := ParsePath(rawPath)
 	if err != nil {
@@ -177,8 +172,6 @@ func getNestedValue(data map[string]any, rawPath string) any {
 	return values[0]
 }
 
-// valuesEqual compares two values for rule matching.
-// ponytail: fmt.Sprintf handles cross-type (int vs float64 vs string).
 func valuesEqual(a, b any) bool {
 	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
 }

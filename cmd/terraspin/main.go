@@ -19,7 +19,6 @@ import (
 	"github.com/terraspin/terraspin/internal/parser"
 )
 
-// Build metadata — set via ldflags at release time.
 var (
 	version = "dev"
 	commit  = "unknown"
@@ -39,7 +38,6 @@ func versionString() string {
 }
 
 func main() {
-	// Route subcommands
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "serve":
@@ -79,14 +77,12 @@ func main() {
 
 	planFile := flag.Arg(0)
 
-	// Load config
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "config error: %v\n", err)
 		os.Exit(2)
 	}
 
-	// Override LLM provider from flag (flag default is "claude", only override if user set it)
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "llm" {
 			if cfg.LLM == nil {
@@ -96,7 +92,6 @@ func main() {
 		}
 	})
 
-	// Read plan file or stdin
 	var data []byte
 	if planFile != "" {
 		data, err = os.ReadFile(planFile)
@@ -118,28 +113,22 @@ func main() {
 		}
 	}
 
-	// Parse plan
 	ast, err := parser.ParsePlan(data)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "parse error: %v\n", err)
 		os.Exit(2)
 	}
 
-	// Redact sensitive values
 	ai.RedactSensitive(ast)
 
-	// Score risk
 	score := analyzer.ScorePlan(ast)
 
-	// Apply custom rules from config
 	ruleMatches := config.EvaluateRules(cfg, ast)
 	analyzer.ApplyCustomRules(score, ruleMatches)
 
-	// Analyze blast radius
 	refs := analyzer.ParseDependencyRefs(data)
 	blast := analyzer.AnalyzeBlastRadius(ast.Changes, refs)
 
-	// Build narrative
 	var narr *ai.Narrative
 	if noAI {
 		narr = buildRuleNarrative(ast, score, blast)
@@ -151,7 +140,6 @@ func main() {
 		}
 	}
 
-	// Format output
 	var output string
 	switch format {
 	case "json":
@@ -168,15 +156,12 @@ func main() {
 	}
 	fmt.Println(output)
 
-	// Post comment (GitHub or GitLab)
 	if postComment {
 		postToCI(score, output, narr)
 	}
 
-	// Send webhook notification (Slack)
 	notifySlack(cfg, score, narr)
 
-	// --fail-on gate
 	if failOn == "" && cfg.Risk != nil && cfg.Risk.FailOn != "" {
 		failOn = cfg.Risk.FailOn
 	}
@@ -218,7 +203,6 @@ Flags (serve):
 }
 
 func buildRuleNarrative(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string]*analyzer.BlastRadius) *ai.Narrative {
-	// Critical/high changes
 	var criticalChanges []string
 	var criticalFindings []string
 	var recs []string
@@ -249,7 +233,6 @@ func buildRuleNarrative(ast *parser.PlanAST, score *analyzer.PlanScore, blast ma
 		}
 	}
 
-	// Infrastructure summary by category
 	infraByCategory := map[string]int{}
 	for _, rc := range ast.Changes {
 		if rc.Action == parser.ActionNoOp || rc.Action == parser.ActionRead {
@@ -269,7 +252,6 @@ func buildRuleNarrative(ast *parser.PlanAST, score *analyzer.PlanScore, blast ma
 		infraSummary = "no resources"
 	}
 
-	// Resource change summary
 	counts := ast.CountByAction()
 	var rcParts []string
 	for _, action := range []string{"create", "update", "delete", "replace"} {
@@ -282,7 +264,6 @@ func buildRuleNarrative(ast *parser.PlanAST, score *analyzer.PlanScore, blast ma
 		rcSummary = "no changes"
 	}
 
-	// Blast radius summary
 	affected := map[string]struct{}{}
 	maxBlastAddr := ""
 	maxBlast := 0
@@ -309,7 +290,6 @@ func buildRuleNarrative(ast *parser.PlanAST, score *analyzer.PlanScore, blast ma
 		}
 	}
 
-	// Affected resources grouped by tier
 	affectedByTier := []ai.TierGroup{}
 	for _, tier := range []analyzer.RiskTier{analyzer.TierCritical, analyzer.TierHigh, analyzer.TierMedium, analyzer.TierLow} {
 		var addrs []string
@@ -323,7 +303,6 @@ func buildRuleNarrative(ast *parser.PlanAST, score *analyzer.PlanScore, blast ma
 		}
 	}
 
-	// Next steps
 	var nextSteps []string
 	switch score.Overall.Tier {
 	case analyzer.TierCritical:
@@ -416,9 +395,7 @@ func checkFailOn(tier analyzer.RiskTier, threshold string) int {
 	return 0
 }
 
-// postToCI posts the analysis to GitHub or GitLab, preferring GitHub.
 func postToCI(score *analyzer.PlanScore, output string, narr *ai.Narrative) {
-	// Try GitHub first
 	gh := integrations.NewGitHubClientFromEnv()
 	if gh.Token != "" && gh.Repo != "" && gh.PRNum != 0 {
 		tag := "<!-- terraspin -->"
@@ -439,7 +416,6 @@ func postToCI(score *analyzer.PlanScore, output string, narr *ai.Narrative) {
 		return
 	}
 
-	// Fallback to GitLab
 	gl := integrations.NewGitLabClientFromEnv()
 	if gl.Token != "" && gl.PID != "" && gl.MRID != "" {
 		body := fmt.Sprintf("## 🌀 Terraspin Plan Analysis\n\n**Risk: %s (%.0f)**\n\n%s",
@@ -450,7 +426,6 @@ func postToCI(score *analyzer.PlanScore, output string, narr *ai.Narrative) {
 	}
 }
 
-// notifySlack sends a Slack notification if configured.
 func notifySlack(cfg *config.Config, score *analyzer.PlanScore, narr *ai.Narrative) {
 	webhookURL := os.Getenv("SLACK_WEBHOOK_URL")
 	if webhookURL == "" && cfg.Slack != nil {
