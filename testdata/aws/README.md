@@ -18,6 +18,7 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `eks_private` | GENERATED | EKS cluster | 1 | endpoint public access is `false` |
 | `eks_public_endpoint` | GENERATED | EKS cluster | 1 | public CIDR is `0.0.0.0/0` |
 | `eks_public_restricted` | GENERATED | EKS cluster | 1 | public CIDR is `10.0.0.0/8` |
+| `iam_allow_not_action` | GENERATED | IAM policy | 1 | `Allow` with `NotAction: ["iam:*"]` and `Resource: *`; `NotAction` is not evaluated by AWS-IAM-001 |
 | `iam_deny_all` | GENERATED | IAM policy | 1 | `Deny` statement with `Action` and `Resource` wildcards |
 | `iam_policy_heredoc` | GENERATED | IAM policy | 1 | heredoc policy with wildcard `Action` and `Resource` |
 | `iam_scoped` | GENERATED | IAM policy | 1 | scoped S3 `GetObject` action and resource |

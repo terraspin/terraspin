@@ -128,10 +128,29 @@ Match conditions:
 | `contains_2` | `prod` | Required substring or list member at `attribute_path_2`; takes precedence over `value_2` |
 | `contains` | `prod` | Required substring or list member at `attribute_path` |
 | `port_range` | see below | Match an inclusive port range and allowed protocol; cannot be combined with `attribute_path_2` |
+| `policy_statement` | see below | Parse policy JSON and match conditions within one statement; cannot be combined with attribute paths or `port_range` |
 | `action` | `delete` | Match by change action |
 | `workspace_pattern` | `prod-*` | Glob match against terraform workspace name |
 
 If a rule matches, the resource's risk tier escalates to the rule's severity; it never downgrades.
+
+### Policy statements
+
+`policy_statement` parses the JSON string at `path` and checks each `Statement` object (or each object in a `Statement` list) separately. Every configured condition must match the same statement. `effect` is required and must be `Allow` or `Deny`. At least one of `principals`, `action`, or `resource` is required. The path must be valid and cannot contain `[*]`; `policy_statement` cannot be combined with `attribute_path`, `attribute_path_2`, or `port_range`.
+
+`principals` accepts only `"*"` (the statement's `Principal` is exactly `"*"`) and `"AWS:*"` (the statement's `Principal.AWS` contains exactly `"*"`). `Statement` can be an object or list; `Action`, `Resource`, and `Principal.AWS` can be a string or list. `action: "*"` matches an action value of `"*"` or `"*:*"`; `resource: "*"` matches only `"*"`. Other configured action/resource values match exactly.
+
+Policy `Condition` blocks do not suppress a match. `NotAction`, `NotResource`, and `NotPrincipal` are not considered. Missing, null, unknown, empty, or malformed policy values do not match. For a deleted resource the rule reads the `before` value.
+
+```yaml
+match:
+  resource_type_pattern: aws_iam_*policy
+  policy_statement:
+    path: policy
+    effect: Allow
+    action: "*"
+    resource: "*"
+```
 
 ### Attribute paths
 

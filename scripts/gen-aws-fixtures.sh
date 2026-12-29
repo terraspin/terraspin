@@ -10,6 +10,7 @@ generated_scenarios=(
   eks_private
   eks_public_endpoint
   eks_public_restricted
+  iam_allow_not_action
   iam_deny_all
   iam_policy_heredoc
   iam_scoped

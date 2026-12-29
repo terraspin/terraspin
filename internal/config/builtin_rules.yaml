@@ -159,36 +159,41 @@ rules:
     remediation: Restrict the bucket policy principal to trusted identities.
     match:
       resource_type_pattern: aws_s3_bucket_policy
-      attribute_path: policy
-      contains: '"Principal":"*"'
-      attribute_path_2: policy
-      contains_2: '"Effect":"Allow"'
+      policy_statement:
+        path: policy
+        effect: Allow
+        principals: ["*", "AWS:*"]
   - id: AWS-IAM-001
     severity: critical
     description: An IAM policy allows every action on every resource.
     remediation: Scope IAM actions and resources to the minimum required permissions.
     match:
       resource_type_pattern: aws_iam_*policy
-      attribute_path: policy
-      contains: '"Action":"*"'
-      attribute_path_2: policy
-      contains_2: '"Resource":"*"'
+      policy_statement:
+        path: policy
+        effect: Allow
+        action: "*"
+        resource: "*"
   - id: AWS-IAM-002
     severity: critical
     description: An IAM role trust policy allows every principal.
     remediation: Restrict the role trust policy to trusted principals.
     match:
       resource_type_pattern: aws_iam_role
-      attribute_path: assume_role_policy
-      contains: '"Principal":"*"'
+      policy_statement:
+        path: assume_role_policy
+        effect: Allow
+        principals: ["*"]
   - id: AWS-IAM-003
     severity: critical
     description: An IAM role trust policy allows every AWS principal.
     remediation: Restrict the role trust policy to trusted AWS principals.
     match:
       resource_type_pattern: aws_iam_role
-      attribute_path: assume_role_policy
-      contains: '"AWS":"*"'
+      policy_statement:
+        path: assume_role_policy
+        effect: Allow
+        principals: ["AWS:*"]
   - id: AWS-EKS-001
     severity: high
     description: An EKS public endpoint allows internet access.

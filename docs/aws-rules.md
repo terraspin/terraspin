@@ -13,10 +13,10 @@ Terraspin evaluates these embedded rules by default. They inspect Terraform plan
 | AWS-SG-007 | critical | `aws_vpc_security_group_ingress_rule` | Public IPv4 all-protocol rule. | All-protocol ingress exposes every port. | Limit ingress to required protocols and trusted IPv4 CIDR ranges. | Does not cover `aws_security_group_rule`. |
 | AWS-SG-008 | critical | `aws_vpc_security_group_ingress_rule` | Public IPv6 TCP/22 rule, including a wider range. | Public IPv6 SSH exposes the host to the internet. | Restrict SSH to trusted IPv6 CIDR ranges. | Does not cover `aws_security_group_rule`. |
 | AWS-S3-001 | high | `aws_s3_bucket_public_access_block` | `block_public_policy` and `restrict_public_buckets` are both `false`. | Public bucket policies can expose data. | Enable block_public_policy and restrict_public_buckets. | Requires explicit known values; `restrict_public_buckets` limits public bucket policies, but ACL settings are not checked. |
-| AWS-S3-002 | high | `aws_s3_bucket_policy` | The compact policy JSON contains the substrings `"Principal":"*"` and `"Effect":"Allow"`. | A wildcard principal can expose bucket data. | Restrict the bucket policy principal. | JSON substring matching requires compact JSON; substrings are matched across the whole policy, not per statement. |
-| AWS-IAM-001 | critical | `aws_iam_*policy` | The compact policy JSON contains the substrings `"Action":"*"` and `"Resource":"*"`. | Wildcard permissions bypass least privilege. | Scope IAM actions and resources. | JSON substring matching requires compact JSON; substrings are matched across the whole policy, not per statement, and the statement `Effect` is ignored; attachments do not match the glob. |
-| AWS-IAM-002 | critical | `aws_iam_role` | Compact trust JSON permits every principal. | Any principal can assume the role. | Restrict trusted principals. | JSON substring matching requires compact JSON. |
-| AWS-IAM-003 | critical | `aws_iam_role` | Compact trust JSON permits every AWS principal. | Any AWS principal can assume the role. | Restrict trusted AWS principals. | JSON substring matching requires compact JSON. |
+| AWS-S3-002 | high | `aws_s3_bucket_policy` | An `Allow` statement has `Principal: "*"` or `Principal.AWS: "*"` (either may be a scalar or list). | A wildcard principal can expose bucket data. | Restrict the bucket policy principal. | Conditions are not evaluated, so a conditioned allow can still be reported. |
+| AWS-IAM-001 | critical | `aws_iam_*policy` | An `Allow` statement has `Action: "*"` or `"*:*"` and `Resource: "*"`; fields may be scalars or lists. | Wildcard permissions bypass least privilege. | Scope IAM actions and resources. | `NotAction` and `NotResource` are not evaluated; attachments do not match the glob. |
+| AWS-IAM-002 | critical | `aws_iam_role` | An `Allow` trust-policy statement has `Principal: "*"`. | Any principal can assume the role. | Restrict trusted principals. | Conditions are not evaluated. |
+| AWS-IAM-003 | critical | `aws_iam_role` | An `Allow` trust-policy statement has `Principal.AWS: "*"` (scalar or list). | Any AWS principal can assume the role. | Restrict trusted AWS principals. | Conditions are not evaluated. |
 | AWS-RDS-001 | high | `aws_db_instance` | `publicly_accessible` is `true`. | A public database endpoint increases network exposure. | Set `publicly_accessible` to `false` unless public database access is required. | Requires an explicit, known planned value. |
 | AWS-RDS-002 | high | `aws_db_instance` | `storage_encrypted` is `false`. | Unencrypted storage increases data-at-rest risk. | Set `storage_encrypted` to `true` for the RDS instance. | Requires an explicit, known planned value. |
 | AWS-RDS-003 | medium | `aws_db_instance` | `deletion_protection` is `false`. | A database can be deleted accidentally. | Set `deletion_protection` to `true` for the RDS instance. | Requires an explicit, known planned value. |
@@ -27,14 +27,10 @@ Terraspin evaluates these embedded rules by default. They inspect Terraform plan
 ## Known limitations
 
 - Missing, `null`, and unknown attributes do not match explicit expected values.
-- IAM and S3 policy checks use compact JSON substrings; non-compact JSON can evade detection.
-- `s3_policy_deny_tls`: AWS-S3-002 triggers because the `Deny` statement contains `"Principal":"*"` and a separate scoped `Allow` statement contains `"Effect":"Allow"`; policy-wide substring matching does not correlate fields by statement.
-- `s3_policy_allow_conditioned`: a wildcard-principal allow guarded by a `Condition` still triggers AWS-S3-002 because conditions are not inspected.
-- `iam_deny_all`: an IAM policy whose only statement is `Deny` with `Action` `*` and `Resource` `*` still triggers AWS-IAM-001 because the statement `Effect` is ignored.
-- `iam_split_statements`: `Action` `*` in one statement and `Resource` `*` in another still trigger AWS-IAM-001 because substrings are matched across the whole policy JSON.
+- Policy JSON is parsed and each `Statement` is evaluated independently; every configured condition must match the same statement. Missing, null, unknown, or malformed policy JSON does not match. A deleted resource is checked using its `before` value.
+- Policy `Condition` blocks are not evaluated. `s3_policy_allow_conditioned` remains a documented false positive: its wildcard-principal `Allow` is reported even though a condition constrains it. This favors avoiding missed findings over suppressing alerts.
+- `NotAction`, `NotResource`, and `NotPrincipal` are not evaluated. `iam_allow_not_action` is a documented false negative for AWS-IAM-001 because it uses `NotAction` instead of `Action`.
 - `s3_pab_partial`: `restrict_public_buckets=true` blocks public access through bucket policies, but Terraspin does not check ACL settings.
-- `s3_policy_aws_wildcard`: `Principal: { AWS: "*" }` does not trigger AWS-S3-002 because its encoded JSON is an object, not the literal `"Principal":"*"` substring.
-- `iam_wildcard_action_list`: `Action: ["*"]` does not trigger AWS-IAM-001 because the rule searches for the literal `"Action":"*"` substring.
 - `aws_security_group_rule` is not covered because ingress and egress need a third distinguishing condition.
 
 Disable a single rule with `disable_rules`, or disable all embedded rules with `builtin_rules: false`; see [Configuration](configuration.md#built-in-rules).

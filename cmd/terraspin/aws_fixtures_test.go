@@ -22,7 +22,7 @@ func TestAWSFixturesParse(t *testing.T) {
 	wantChanges := map[string]int{
 		"ebs_encrypted": 1, "ebs_unencrypted": 1,
 		"eks_private": 1, "eks_public_endpoint": 1, "eks_public_restricted": 1,
-		"iam_deny_all": 1, "iam_policy_heredoc": 1, "iam_scoped": 1, "iam_split_statements": 1, "iam_trust_any_principal": 1, "iam_trust_aws_wildcard": 1, "iam_trust_service": 1, "iam_wildcard": 2, "iam_wildcard_action_list": 1, "kms_rotation_off": 1, "kms_rotation_on": 1,
+		"iam_allow_not_action": 1, "iam_deny_all": 1, "iam_policy_heredoc": 1, "iam_scoped": 1, "iam_split_statements": 1, "iam_trust_any_principal": 1, "iam_trust_aws_wildcard": 1, "iam_trust_service": 1, "iam_wildcard": 2, "iam_wildcard_action_list": 1, "kms_rotation_off": 1, "kms_rotation_on": 1,
 		"rds_defaults": 1, "rds_insecure": 1, "rds_replace": 1, "rds_secure": 1,
 		"s3_destroy": 3, "s3_pab_partial": 2, "s3_policy_allow_conditioned": 1, "s3_policy_aws_wildcard": 1, "s3_policy_deny_tls": 1, "s3_policy_restricted": 1, "s3_private": 1, "s3_public": 3,
 		"sg_all_traffic_world": 1, "sg_clean": 1, "sg_ingress_rule_all_world": 1, "sg_ingress_rule_clean": 1, "sg_ingress_rule_range_21_22": 1, "sg_ingress_rule_range_world": 1, "sg_ingress_rule_rdp_world": 1, "sg_ingress_rule_ssh_ipv6": 1, "sg_ingress_rule_ssh_world": 1, "sg_ingress_rule_udp_22": 1, "sg_open_rdp_world": 1,
@@ -58,6 +58,9 @@ func TestAWSFixturesParse(t *testing.T) {
 	}
 	if policy, ok := plans["iam_wildcard"].Changes[0].After["policy"].(string); !ok || !strings.Contains(policy, `"Action":"*"`) {
 		t.Fatalf("iam wildcard policy = %q, want Action wildcard", policy)
+	}
+	if policy, ok := plans["iam_allow_not_action"].Changes[0].After["policy"].(string); !ok || !strings.Contains(policy, `"NotAction":["iam:*"]`) {
+		t.Fatalf("iam allow NotAction policy = %q, want NotAction iam:*", policy)
 	}
 
 	binary := filepath.Join(t.TempDir(), "terraspin")
