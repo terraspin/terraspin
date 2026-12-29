@@ -414,7 +414,7 @@ func TestHandleSuggestRollback_includesFailurePoint(t *testing.T) {
 }
 
 func TestPolicyFindingsAppearInMCPResults(t *testing.T) {
-	planJSON := `{"format_version":"1.2","resource_changes":[{"address":"aws_security_group.open_ssh_world","mode":"managed","type":"aws_security_group","name":"open_ssh_world","provider_name":"aws","change":{"actions":["create"],"before":null,"after":{"ingress":[{"cidr_blocks":["0.0.0.0/0"],"from_port":22}]}}}]}`
+	planJSON := `{"format_version":"1.2","resource_changes":[{"address":"aws_security_group.open_ssh_world","mode":"managed","type":"aws_security_group","name":"open_ssh_world","provider_name":"aws","change":{"actions":["create"],"before":null,"after":{"ingress":[{"cidr_blocks":["0.0.0.0/0"],"from_port":22,"to_port":22,"protocol":"tcp"}]}}}]}`
 	for name, handler := range map[string]server.ToolHandlerFunc{
 		"analyze_plan":     handleAnalyzePlan,
 		"get_risk_summary": handleGetRiskSummary,

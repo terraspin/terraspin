@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -75,6 +76,9 @@ func matchRule(rule Rule, rc parser.ResourceChange, workspace string) bool {
 			return false
 		}
 	}
+	if m.PortRange != nil {
+		return matchesPortRange(rc.After, rc.Before, m)
+	}
 	if m.AttributePath != "" && m.AttributePath2 != "" && (m.Value2 != nil || m.Contains2 != "") {
 		if matched, correlated := matchesCorrelatedAttributes(rc.After, rc.Before, m); correlated {
 			return matched
@@ -104,6 +108,144 @@ func matchesAttribute(after, before map[string]any, rawPath string, expected any
 		}
 	}
 	return false
+}
+
+func matchesPortRange(after, before map[string]any, match RuleMatch) bool {
+	portRange := match.PortRange
+	if portRange == nil || portRange.Port == nil {
+		return false
+	}
+	fromPath, err := ParsePath(portRange.From)
+	if err != nil {
+		return false
+	}
+	toPath, err := ParsePath(portRange.To)
+	if err != nil {
+		return false
+	}
+	protocolPath, err := ParsePath(portRange.Protocol)
+	if err != nil {
+		return false
+	}
+	var attributePath *Path
+	if match.AttributePath != "" {
+		path, err := ParsePath(match.AttributePath)
+		if err != nil {
+			return false
+		}
+		attributePath = &path
+	}
+	if after == nil {
+		after = before
+	}
+
+	// Load validates that all port-range paths share this wildcard shape and prefix.
+	if fromPath.wildcardPrefix != "" {
+		toValues := toPath.ResolveIndexed(after)
+		protocolValues := protocolPath.ResolveIndexed(after)
+		var attributeValues []IndexedValue
+		if attributePath != nil {
+			attributeValues = attributePath.ResolveIndexed(after)
+		}
+		for _, from := range fromPath.ResolveIndexed(after) {
+			to, ok := indexedValueAt(toValues, from.Index)
+			if !ok {
+				continue
+			}
+			protocol, ok := indexedValueAt(protocolValues, from.Index)
+			if !ok {
+				continue
+			}
+			if attributePath != nil {
+				attribute, ok := indexedValueAt(attributeValues, from.Index)
+				if !ok || !attributeValueMatches(attribute, match.Value, match.Contains) {
+					continue
+				}
+			}
+			if portRangeMatches(from.Value, to, protocol, *portRange.Port, portRange.Protocols) {
+				return true
+			}
+		}
+		return false
+	}
+
+	if attributePath != nil && !anyAttributeMatches(attributePath.Resolve(after), match.Value, match.Contains) {
+		return false
+	}
+	fromValues, toValues, protocolValues := fromPath.Resolve(after), toPath.Resolve(after), protocolPath.Resolve(after)
+	for _, from := range fromValues {
+		for _, to := range toValues {
+			for _, protocol := range protocolValues {
+				if portRangeMatches(from, to, protocol, *portRange.Port, portRange.Protocols) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func indexedValueAt(values []IndexedValue, index int) (any, bool) {
+	for _, value := range values {
+		if value.Index == index {
+			return value.Value, true
+		}
+	}
+	return nil, false
+}
+
+func anyAttributeMatches(values []any, expected any, contains string) bool {
+	for _, value := range values {
+		if attributeValueMatches(value, expected, contains) {
+			return true
+		}
+	}
+	return false
+}
+
+func portRangeMatches(from, to, protocol any, port int, protocols []string) bool {
+	fromPort, ok := numericPort(from)
+	if !ok {
+		return false
+	}
+	toPort, ok := numericPort(to)
+	if !ok || !portInRange(fromPort, toPort, port) {
+		return false
+	}
+	actualProtocol, ok := normalizedProtocol(protocol)
+	if !ok || actualProtocol == "-1" {
+		return false
+	}
+	for _, allowed := range protocols {
+		if expected, ok := normalizedProtocol(allowed); ok && actualProtocol == expected {
+			return true
+		}
+	}
+	return false
+}
+
+func numericPort(value any) (float64, bool) {
+	port, ok := value.(float64)
+	return port, ok && !math.IsNaN(port) && !math.IsInf(port, 0) && math.Trunc(port) == port
+}
+
+func portInRange(from, to float64, port int) bool {
+	return from <= float64(port) && float64(port) <= to
+}
+
+func normalizedProtocol(value any) (string, bool) {
+	protocol, ok := value.(string)
+	if !ok || strings.TrimSpace(protocol) == "" {
+		return "", false
+	}
+	switch strings.ToLower(strings.TrimSpace(protocol)) {
+	case "6":
+		return "tcp", true
+	case "17":
+		return "udp", true
+	default:
+		return strings.ToLower(strings.TrimSpace(protocol)), true
+	}
 }
 
 func matchesCorrelatedAttributes(after, before map[string]any, match RuleMatch) (bool, bool) {

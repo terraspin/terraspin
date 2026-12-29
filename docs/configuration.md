@@ -127,6 +127,7 @@ Match conditions:
 | `value_2` | `postgres` | Value to match at `attribute_path_2` |
 | `contains_2` | `prod` | Required substring or list member at `attribute_path_2`; takes precedence over `value_2` |
 | `contains` | `prod` | Required substring or list member at `attribute_path` |
+| `port_range` | see below | Match an inclusive port range and allowed protocol; cannot be combined with `attribute_path_2` |
 | `action` | `delete` | Match by change action |
 | `workspace_pattern` | `prod-*` | Glob match against terraform workspace name |
 
@@ -159,9 +160,26 @@ rules:
 
 Regex paths are not supported.
 
+### Port ranges
+
+`port_range` matches when the configured port is between `from` and `to` (inclusive) and the resource protocol is listed. Port values must be 0-65535; `protocols` must not be empty or contain `-1`. The `from`, `to`, and `protocol` fields must be valid, non-empty paths that either all omit `[*]` or all use the same wildcard prefix. If `attribute_path` is set, it must use the same wildcard form and prefix. Protocol numbers `6` and `17` are treated as `tcp` and `udp`; protocol `-1` never matches. Missing, null, empty, and unknown values do not match.
+
+```yaml
+match:
+  resource_type_pattern: aws_security_group
+  attribute_path: ingress[*].cidr_blocks
+  contains: 0.0.0.0/0
+  port_range:
+    from: ingress[*].from_port
+    to: ingress[*].to_port
+    protocol: ingress[*].protocol
+    port: 22
+    protocols: [tcp]
+```
+
 ### Wildcard correlation
 
-When both `attribute_path` and `attribute_path_2` contain `[*]` with the same prefix before the wildcard, their conditions must match the same list element. Paths with different prefixes, or with a wildcard on only one path, remain independent.
+Wildcard paths in `attribute_path` and `port_range` must share the same prefix before `[*]`, so all port-range conditions match the same list element. The `port_range` condition cannot be combined with `attribute_path_2`. For legacy `attribute_path` and `attribute_path_2`, different wildcard prefixes, or a wildcard on only one path, are evaluated independently.
 
 ```yaml
 rules:
@@ -176,7 +194,7 @@ rules:
       value_2: 22
 ```
 
-This rule does not match an ingress list where port 22 and `0.0.0.0/0` occur in different elements.
+This rule does not match an ingress list where port 22 and `0.0.0.0/0` occur in different elements. With `port_range`, the CIDR, port endpoints, and protocol likewise must belong to the same ingress element.
 
 ## Risk config
 

@@ -7,8 +7,12 @@ rules:
       resource_type_pattern: aws_security_group
       attribute_path: ingress[*].cidr_blocks
       contains: 0.0.0.0/0
-      attribute_path_2: ingress[*].from_port
-      value_2: 22
+      port_range:
+        from: ingress[*].from_port
+        to: ingress[*].to_port
+        protocol: ingress[*].protocol
+        port: 22
+        protocols: [tcp]
   - id: AWS-SG-002
     severity: critical
     description: RDP is open to the internet.
@@ -17,8 +21,12 @@ rules:
       resource_type_pattern: aws_security_group
       attribute_path: ingress[*].cidr_blocks
       contains: 0.0.0.0/0
-      attribute_path_2: ingress[*].from_port
-      value_2: 3389
+      port_range:
+        from: ingress[*].from_port
+        to: ingress[*].to_port
+        protocol: ingress[*].protocol
+        port: 3389
+        protocols: [tcp, udp]
   - id: AWS-SG-003
     severity: critical
     description: All network protocols are open to the internet.
@@ -37,8 +45,12 @@ rules:
       resource_type_pattern: aws_security_group
       attribute_path: ingress[*].ipv6_cidr_blocks
       contains: ::/0
-      attribute_path_2: ingress[*].from_port
-      value_2: 22
+      port_range:
+        from: ingress[*].from_port
+        to: ingress[*].to_port
+        protocol: ingress[*].protocol
+        port: 22
+        protocols: [tcp]
   - id: AWS-RDS-001
     severity: high
     description: An RDS instance is publicly accessible.
@@ -87,8 +99,12 @@ rules:
       resource_type_pattern: aws_vpc_security_group_ingress_rule
       attribute_path: cidr_ipv4
       value: 0.0.0.0/0
-      attribute_path_2: from_port
-      value_2: 22
+      port_range:
+        from: from_port
+        to: to_port
+        protocol: ip_protocol
+        port: 22
+        protocols: [tcp]
   - id: AWS-SG-006
     severity: critical
     description: A security group ingress rule exposes RDP to IPv4 internet.
@@ -97,8 +113,12 @@ rules:
       resource_type_pattern: aws_vpc_security_group_ingress_rule
       attribute_path: cidr_ipv4
       value: 0.0.0.0/0
-      attribute_path_2: from_port
-      value_2: 3389
+      port_range:
+        from: from_port
+        to: to_port
+        protocol: ip_protocol
+        port: 3389
+        protocols: [tcp, udp]
   - id: AWS-SG-007
     severity: critical
     description: A security group ingress rule exposes all protocols to IPv4 internet.
@@ -117,8 +137,12 @@ rules:
       resource_type_pattern: aws_vpc_security_group_ingress_rule
       attribute_path: cidr_ipv6
       value: ::/0
-      attribute_path_2: from_port
-      value_2: 22
+      port_range:
+        from: from_port
+        to: to_port
+        protocol: ip_protocol
+        port: 22
+        protocols: [tcp]
   - id: AWS-S3-001
     severity: high
     description: An S3 public access block permits public bucket policies.

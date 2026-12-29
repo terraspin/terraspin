@@ -16,7 +16,7 @@ For each changed resource, Terraspin counts other resources whose root-module ex
 
 ## How does Terraspin detect open security groups?
 
-Eight built-in rules (AWS-SG-001 through AWS-SG-008) flag public SSH (port 22), RDP (port 3389), and all-protocol ingress from `0.0.0.0/0` or `::/0` on `aws_security_group` and `aws_vpc_security_group_ingress_rule`. Each rule documents what it checks and where it is blind; for example AWS-SG-005 checks only `from_port`, not `to_port` or `ip_protocol`. See [Built-in AWS rules](aws-rules.md).
+Eight built-in rules (AWS-SG-001 through AWS-SG-008) flag public TCP/22, TCP or UDP/3389, and all-protocol ingress from `0.0.0.0/0` or `::/0` on `aws_security_group` and `aws_vpc_security_group_ingress_rule`. Port rules check whether the requested port falls within the configured range and match only the intended protocols. See [Built-in AWS rules](aws-rules.md).
 
 ## Which policy checks exist for RDS, S3, and IAM?
 
@@ -40,7 +40,7 @@ Add entries under `rules` in `.terraspin.yml` with an `id`, `severity`, `descrip
 
 ## Does Terraspin report false positives?
 
-Yes, and the known cases are documented in [Built-in AWS rules](aws-rules.md). Examples: a bucket policy `Deny` statement with a wildcard principal still triggers AWS-S3-002 because the rule ignores `Effect`, and UDP port 22 from `0.0.0.0/0` triggers AWS-SG-005 because only `from_port` is checked. Disable rules your organization accepts by ID with `disable_rules`.
+Yes, and the known cases are documented in [Built-in AWS rules](aws-rules.md). For example, a bucket policy `Deny` statement with a wildcard principal still triggers AWS-S3-002 because the rule ignores `Effect`. Disable rules your organization accepts by ID with `disable_rules`.
 
 ## What happens to sensitive values in a plan?
 

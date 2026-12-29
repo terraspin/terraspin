@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -174,14 +175,24 @@ func TestExecuteStopsWhenCancelledDuringBackoff(t *testing.T) {
 
 func TestExecuteAppliesAttemptTimeout(t *testing.T) {
 	var requests atomic.Int32
+	handlerCanceled := make(chan bool, 1)
 	defer withTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		time.Sleep(10 * time.Millisecond)
+		_, _ = io.Copy(io.Discard, r.Body)
+		select {
+		case <-r.Context().Done():
+			handlerCanceled <- true
+		case <-time.After(5 * time.Second):
+			handlerCanceled <- false
+		}
 	})()
 
-	_, _, err := Execute(context.Background(), LLMOptions{Provider: "claude", APIKey: "key", Timeout: 5 * time.Millisecond}, "prompt")
-	if err == nil || requests.Load() < 1 || !strings.Contains(err.Error(), "context deadline exceeded") {
-		t.Fatalf("err=%v requests=%d, want a timed-out attempt", err, requests.Load())
+	_, _, err := Execute(context.Background(), LLMOptions{Provider: "claude", APIKey: "key", Timeout: 500 * time.Millisecond}, "prompt")
+	if err == nil || requests.Load() != 1 || !strings.Contains(err.Error(), "context deadline exceeded") {
+		t.Fatalf("err=%v requests=%d, want a timed-out attempt after one request", err, requests.Load())
+	}
+	if !<-handlerCanceled {
+		t.Fatal("request handler did not observe context cancellation")
 	}
 }
 

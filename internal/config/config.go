@@ -64,15 +64,25 @@ type Rule struct {
 
 // RuleMatch defines the conditions for a rule to trigger.
 type RuleMatch struct {
-	ResourceTypePattern string `yaml:"resource_type_pattern,omitempty"`
-	AttributePath       string `yaml:"attribute_path,omitempty"`
-	AttributePath2      string `yaml:"attribute_path_2,omitempty"`
-	Value               any    `yaml:"value,omitempty"`
-	Value2              any    `yaml:"value_2,omitempty"`
-	Contains            string `yaml:"contains,omitempty"`
-	Contains2           string `yaml:"contains_2,omitempty"`
-	Action              string `yaml:"action,omitempty"`
-	WorkspacePattern    string `yaml:"workspace_pattern,omitempty"`
+	ResourceTypePattern string     `yaml:"resource_type_pattern,omitempty"`
+	AttributePath       string     `yaml:"attribute_path,omitempty"`
+	AttributePath2      string     `yaml:"attribute_path_2,omitempty"`
+	Value               any        `yaml:"value,omitempty"`
+	Value2              any        `yaml:"value_2,omitempty"`
+	Contains            string     `yaml:"contains,omitempty"`
+	Contains2           string     `yaml:"contains_2,omitempty"`
+	PortRange           *PortRange `yaml:"port_range,omitempty"`
+	Action              string     `yaml:"action,omitempty"`
+	WorkspacePattern    string     `yaml:"workspace_pattern,omitempty"`
+}
+
+// PortRange matches a port and protocol against values in a resource change.
+type PortRange struct {
+	From      string   `yaml:"from"`
+	To        string   `yaml:"to"`
+	Protocol  string   `yaml:"protocol"`
+	Port      *int     `yaml:"port"`
+	Protocols []string `yaml:"protocols"`
 }
 
 // RuleMatchResult describes a single rule match on a resource.
@@ -205,6 +215,53 @@ func (c *Config) validate() error {
 			}
 			if _, err := ParsePath(path.value); err != nil {
 				return fmt.Errorf("rules[%q]: %s %q: %w", r.ID, path.name, path.value, err)
+			}
+		}
+		if portRange := r.Match.PortRange; portRange != nil {
+			if r.Match.AttributePath2 != "" {
+				return fmt.Errorf("rules[%q]: port_range cannot be combined with attribute_path_2", r.ID)
+			}
+			if portRange.Port == nil || *portRange.Port < 0 || *portRange.Port > 65535 {
+				return fmt.Errorf("rules[%q]: port_range.port must be between 0 and 65535", r.ID)
+			}
+			if len(portRange.Protocols) == 0 {
+				return fmt.Errorf("rules[%q]: port_range.protocols must not be empty", r.ID)
+			}
+			for _, protocol := range portRange.Protocols {
+				if strings.TrimSpace(protocol) == "" {
+					return fmt.Errorf("rules[%q]: port_range.protocols must not contain empty values", r.ID)
+				}
+				if strings.TrimSpace(protocol) == "-1" {
+					return fmt.Errorf("rules[%q]: port_range.protocols must not contain -1", r.ID)
+				}
+			}
+			paths := []struct {
+				name  string
+				value string
+				path  Path
+			}{
+				{name: "from", value: portRange.From},
+				{name: "to", value: portRange.To},
+				{name: "protocol", value: portRange.Protocol},
+			}
+			for i := range paths {
+				path, err := ParsePath(paths[i].value)
+				if err != nil {
+					return fmt.Errorf("rules[%q]: port_range.%s %q: %w", r.ID, paths[i].name, paths[i].value, err)
+				}
+				paths[i].path = path
+			}
+			wildcardPrefix := paths[0].path.wildcardPrefix
+			for _, path := range paths[1:] {
+				if path.path.wildcardPrefix != wildcardPrefix {
+					return fmt.Errorf("rules[%q]: port_range.%s must use the same wildcard form and prefix as port_range.from, port_range.to, and port_range.protocol", r.ID, path.name)
+				}
+			}
+			if r.Match.AttributePath != "" {
+				attributePath, _ := ParsePath(r.Match.AttributePath)
+				if attributePath.wildcardPrefix != wildcardPrefix {
+					return fmt.Errorf("rules[%q]: attribute_path must use the same wildcard form and prefix as port_range.from, port_range.to, and port_range.protocol", r.ID)
+				}
 			}
 		}
 	}

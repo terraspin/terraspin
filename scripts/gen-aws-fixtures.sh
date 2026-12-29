@@ -43,6 +43,7 @@ generated_scenarios=(
   sg_ingress_rule_ssh_ipv6
   sg_ingress_rule_ssh_world
   sg_ingress_rule_udp_22
+  sg_open_range_world
   sg_open_ssh_world
   sg_ssh_internal
 )
