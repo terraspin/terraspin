@@ -19,8 +19,14 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `eks_public_endpoint` | GENERATED | EKS cluster | 1 | public CIDR is `0.0.0.0/0` |
 | `eks_public_restricted` | GENERATED | EKS cluster | 1 | public CIDR is `10.0.0.0/8` |
 | `iam_deny_all` | GENERATED | IAM policy | 1 | `Deny` statement with `Action` and `Resource` wildcards |
+| `iam_policy_heredoc` | GENERATED | IAM policy | 1 | heredoc policy with wildcard `Action` and `Resource` |
+| `iam_scoped` | GENERATED | IAM policy | 1 | scoped S3 `GetObject` action and resource |
 | `iam_split_statements` | GENERATED | IAM policy | 1 | `Action: *` and `Resource: *` are in separate statements |
+| `iam_trust_any_principal` | GENERATED | IAM role | 1 | trust policy has `Principal: *` |
+| `iam_trust_aws_wildcard` | GENERATED | IAM role | 1 | trust policy has `Principal: { AWS: * }` |
+| `iam_trust_service` | GENERATED | IAM role | 1 | trust policy names the EC2 service principal |
 | `iam_wildcard` | GENERATED | IAM policy, IAM role | 2 | no target AWS rule resource |
+| `iam_wildcard_action_list` | GENERATED | IAM policy | 1 | `Allow` with `Action: ["*"]` and `Resource: *` |
 | `kms_rotation_off` | GENERATED | KMS key | 1 | key rotation is `false` |
 | `kms_rotation_on` | GENERATED | KMS key | 1 | key rotation is `true` |
 | `rds_defaults` | GENERATED | RDS instance | 1 | `publicly_accessible=false`; `storage_encrypted` and `deletion_protection` are `null` |
@@ -30,11 +36,20 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `s3_destroy` | DERIVED | S3 bucket, public-access block, bucket policy | 3 | deletion derived from `s3_public` |
 | `s3_pab_partial` | GENERATED | S3 bucket, public-access block | 2 | `block_public_policy=false`, `restrict_public_buckets=true` |
 | `s3_policy_allow_conditioned` | GENERATED | S3 bucket policy | 1 | wildcard-principal allow guarded by an `aws:SourceVpce` condition |
+| `s3_policy_aws_wildcard` | GENERATED | S3 bucket policy | 1 | allow with `Principal: { AWS: * }`, no condition |
 | `s3_policy_deny_tls` | GENERATED | S3 bucket policy | 1 | `Deny` wildcard-principal statement plus a scoped allow |
+| `s3_policy_restricted` | GENERATED | S3 bucket policy | 1 | allow scoped to a fixed AWS principal |
+| `s3_private` | GENERATED | S3 public-access block | 1 | all four block-public-access settings are `true` |
 | `s3_public` | GENERATED | S3 bucket, public-access block, bucket policy | 3 | no target AWS rule resource |
 | `sg_all_traffic_world` | GENERATED | security group | 1 | public protocol `-1` |
 | `sg_clean` | GENERATED | security group | 1 | internal HTTPS only |
+| `sg_ingress_rule_all_world` | GENERATED | security group ingress rule | 1 | public protocol `-1` |
+| `sg_ingress_rule_clean` | GENERATED | security group ingress rule | 1 | internal TCP/443 only |
+| `sg_ingress_rule_range_21_22` | GENERATED | security group ingress rule | 1 | TCP ports `21-22` from `0.0.0.0/0` |
 | `sg_ingress_rule_range_world` | GENERATED | security group ingress rule | 1 | TCP ports `0-65535` from `0.0.0.0/0` |
+| `sg_ingress_rule_rdp_world` | GENERATED | security group ingress rule | 1 | TCP port 3389 from `0.0.0.0/0` |
+| `sg_ingress_rule_ssh_ipv6` | GENERATED | security group ingress rule | 1 | TCP port 22 from `::/0` |
+| `sg_ingress_rule_ssh_world` | GENERATED | security group ingress rule | 1 | TCP port 22 from `0.0.0.0/0` |
 | `sg_ingress_rule_udp_22` | GENERATED | security group ingress rule | 1 | UDP port 22 from `0.0.0.0/0` |
 | `sg_open_rdp_world` | GENERATED | security group | 1 | public RDP on port 3389 |
 | `sg_open_ssh_ipv6` | GENERATED | security group | 1 | public IPv6 SSH on port 22 |
