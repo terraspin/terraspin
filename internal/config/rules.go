@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -76,6 +77,9 @@ func matchRule(rule Rule, rc parser.ResourceChange, workspace string) bool {
 			return false
 		}
 	}
+	if m.PolicyStatement != nil {
+		return matchesPolicyStatement(m.PolicyStatement, rc)
+	}
 	if m.PortRange != nil {
 		return matchesPortRange(rc.After, rc.Before, m)
 	}
@@ -91,6 +95,98 @@ func matchRule(rule Rule, rc parser.ResourceChange, workspace string) bool {
 		return false
 	}
 	return true
+}
+
+func matchesPolicyStatement(match *PolicyStatement, resource parser.ResourceChange) bool {
+	if match == nil {
+		return false
+	}
+	path, err := ParsePath(match.Path)
+	if err != nil || path.wildcardPrefix != "" {
+		return false
+	}
+	data := resource.After
+	if resource.Action == parser.ActionDelete {
+		data = resource.Before
+	}
+	values := path.Resolve(data)
+	if len(values) == 0 {
+		return false
+	}
+	policy, ok := values[0].(string)
+	if !ok || policy == "" {
+		return false
+	}
+	var document map[string]any
+	if err := json.Unmarshal([]byte(policy), &document); err != nil || document == nil {
+		return false
+	}
+	statements, ok := document["Statement"]
+	if !ok {
+		return false
+	}
+	var list []any
+	switch statements := statements.(type) {
+	case map[string]any:
+		list = []any{statements}
+	case []any:
+		list = statements
+	default:
+		return false
+	}
+	for _, value := range list {
+		statement, ok := value.(map[string]any)
+		if !ok || statement["Effect"] != match.Effect {
+			continue
+		}
+		if len(match.Principals) != 0 && !policyPrincipalMatches(statement["Principal"], match.Principals) {
+			continue
+		}
+		if match.Action != "" && !policyValueMatches(statement["Action"], match.Action, true) {
+			continue
+		}
+		if match.Resource != "" && !policyValueMatches(statement["Resource"], match.Resource, false) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+func policyPrincipalMatches(value any, expected []string) bool {
+	for _, principal := range expected {
+		switch principal {
+		case "*":
+			if value == "*" {
+				return true
+			}
+		case "AWS:*":
+			if object, ok := value.(map[string]any); ok && policyValueMatches(object["AWS"], "*", false) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func policyValueMatches(value any, expected string, action bool) bool {
+	matches := func(actual string) bool {
+		if action && expected == "*" {
+			return actual == "*" || actual == "*:*"
+		}
+		return actual == expected
+	}
+	switch value := value.(type) {
+	case string:
+		return matches(value)
+	case []any:
+		for _, item := range value {
+			if text, ok := item.(string); ok && matches(text) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func matchesAttribute(after, before map[string]any, rawPath string, expected any, contains string) bool {
@@ -300,18 +396,6 @@ func containsValue(value any, expected string) bool {
 		}
 	}
 	return false
-}
-
-func getNestedValue(data map[string]any, rawPath string) any {
-	path, err := ParsePath(rawPath)
-	if err != nil {
-		return nil
-	}
-	values := path.Resolve(data)
-	if len(values) == 0 {
-		return nil
-	}
-	return values[0]
 }
 
 // valuesEqual compares formatted values because YAML integers decode as int and JSON numbers as float64.

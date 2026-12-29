@@ -36,11 +36,11 @@ An LLM narrative is optional and off by default: no request is made without an `
 
 ## How do I write custom rules?
 
-Add entries under `rules` in `.terraspin.yml` with an `id`, `severity`, `description`, and `match` conditions (resource type glob, attribute paths with one `[*]` wildcard or literal list indexes, substring or list-member matches, change action, or workspace pattern). A match escalates the resource to the rule's severity and never downgrades. Regular-expression paths are not supported. See [Configuration](configuration.md).
+Add entries under `rules` in `.terraspin.yml` with an `id`, `severity`, `description`, and `match` conditions (resource type glob, attribute paths with one `[*]` wildcard or literal list indexes, substring or list-member matches, policy statements, change action, or workspace pattern). A match escalates the resource to the rule's severity and never downgrades. Regular-expression paths are not supported. See [Configuration](configuration.md).
 
 ## Does Terraspin report false positives?
 
-Yes, and the known cases are documented in [Built-in AWS rules](aws-rules.md). For example, a bucket policy `Deny` statement with a wildcard principal still triggers AWS-S3-002 because the rule ignores `Effect`. Disable rules your organization accepts by ID with `disable_rules`.
+Yes, and the known cases are documented in [Built-in AWS rules](aws-rules.md). Policy checks match conditions within one statement, but do not evaluate `Condition`; a wildcard-principal `Allow` can still trigger AWS-S3-002 even when a condition restricts it. Disable rules your organization accepts by ID with `disable_rules`.
 
 ## What happens to sensitive values in a plan?
 
