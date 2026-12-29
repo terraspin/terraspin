@@ -40,6 +40,7 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `s3_policy_aws_wildcard` | GENERATED | S3 bucket policy | 1 | allow with `Principal: { AWS: * }`, no condition |
 | `s3_policy_deny_tls` | GENERATED | S3 bucket policy | 1 | `Deny` wildcard-principal statement plus a scoped allow |
 | `s3_policy_restricted` | GENERATED | S3 bucket policy | 1 | allow scoped to a fixed AWS principal |
+| `s3_policy_unknown_arn` | GENERATED | S3 bucket and policy | 2 | policy path is unknown until apply because it references the new bucket ARN; reports AWS-S3-002 as not evaluated |
 | `s3_private` | GENERATED | S3 public-access block | 1 | all four block-public-access settings are `true` |
 | `s3_public` | GENERATED | S3 bucket, public-access block, bucket policy | 3 | no target AWS rule resource |
 | `sg_all_traffic_world` | GENERATED | security group | 1 | public protocol `-1` |
@@ -58,4 +59,4 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `sg_open_ssh_world` | GENERATED | security group | 1 | public SSH on port 22 |
 | `sg_ssh_internal` | GENERATED | security group | 1 | public port 80 and internal SSH are separate ingress elements |
 
-`Observed behavior` records plan attributes, not an AWS security claim. `rds_defaults` shows the provider values observed when the three security attributes are omitted: only explicit, known plan values can satisfy a built-in rule; `null` does not match `value: false`. `rds_replace` is derived from `rds_insecure` by changing its resource action to replacement. `s3_destroy` is derived from `s3_public` by changing each resource action to deletion. Derived plans have no Terraform configuration or state.
+`Observed behavior` records plan attributes, not an AWS security claim. `rds_defaults` shows the provider values observed when the three security attributes are omitted: only explicit, known plan values can satisfy a built-in rule; `null` does not match `value: false`. `s3_policy_unknown_arn` confirms that AWS-S3-002 is reported as not evaluated rather than guessed when its policy path is unknown. `rds_replace` is derived from `rds_insecure` by changing its resource action to replacement. `s3_destroy` is derived from `s3_public` by changing each resource action to deletion. Derived plans have no Terraform configuration or state.

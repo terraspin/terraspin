@@ -8,31 +8,31 @@ import (
 
 // terraformPlanJSON maps the raw terraform show -json output.
 type terraformPlanJSON struct {
-	FormatVersion    string            `json:"format_version"`
-	TerraformVersion string            `json:"terraform_version"`
-	Workspace        string            `json:"workspace,omitempty"`
+	FormatVersion    string `json:"format_version"`
+	TerraformVersion string `json:"terraform_version"`
+	Workspace        string `json:"workspace,omitempty"`
 	Variables        map[string]struct {
 		Value any `json:"value"`
 	} `json:"variables,omitempty"`
-	ResourceChanges []terraformResourceChange `json:"resource_changes,omitempty"`
+	ResourceChanges []terraformResourceChange        `json:"resource_changes,omitempty"`
 	OutputChanges   map[string]terraformOutputChange `json:"output_changes,omitempty"`
-
 }
 
 type terraformResourceChange struct {
-	Address         string `json:"address"`
-	ModuleAddress   string `json:"module_address,omitempty"`
-	Mode            string `json:"mode"`
-	Type            string `json:"type"`
-	Name            string `json:"name"`
-	ProviderName    string `json:"provider_name"`
-	ActionReason    string `json:"action_reason,omitempty"`
-	Change          struct {
-		Actions         []string     `json:"actions"`
-		Before          any          `json:"before"`
-		After           any          `json:"after"`
-		BeforeSensitive any          `json:"before_sensitive"`
-		AfterSensitive  any          `json:"after_sensitive"`
+	Address       string `json:"address"`
+	ModuleAddress string `json:"module_address,omitempty"`
+	Mode          string `json:"mode"`
+	Type          string `json:"type"`
+	Name          string `json:"name"`
+	ProviderName  string `json:"provider_name"`
+	ActionReason  string `json:"action_reason,omitempty"`
+	Change        struct {
+		Actions         []string `json:"actions"`
+		Before          any      `json:"before"`
+		After           any      `json:"after"`
+		AfterUnknown    any      `json:"after_unknown"`
+		BeforeSensitive any      `json:"before_sensitive"`
+		AfterSensitive  any      `json:"after_sensitive"`
 	} `json:"change"`
 }
 
@@ -74,6 +74,7 @@ func ParsePlan(data []byte) (*PlanAST, error) {
 		action := collapseActions(rc.Change.Actions)
 		before, _ := rc.Change.Before.(map[string]any)
 		after, _ := rc.Change.After.(map[string]any)
+		afterUnknown, _ := rc.Change.AfterUnknown.(map[string]any)
 
 		// Determine module path from address
 		modulePath := moduleFromAddress(rc.Address)
@@ -97,6 +98,7 @@ func ParsePlan(data []byte) (*PlanAST, error) {
 			ActionReason:    rc.ActionReason,
 			Before:          before,
 			After:           after,
+			AfterUnknown:    afterUnknown,
 			BeforeSensitive: beforeSensitive,
 			AfterSensitive:  afterSensitive,
 			Sensitive:       sensitive,
@@ -112,12 +114,13 @@ func ParsePlan(data []byte) (*PlanAST, error) {
 }
 
 // collapseActions converts a terraform action list to a single ChangeAction.
-//   ["create"]          → create
-//   ["update"]          → update
-//   ["delete"]          → delete
-//   ["delete","create"] → replace
-//   ["no-op"]           → no-op
-//   ["read"]            → read
+//
+//	["create"]          → create
+//	["update"]          → update
+//	["delete"]          → delete
+//	["delete","create"] → replace
+//	["no-op"]           → no-op
+//	["read"]            → read
 func collapseActions(actions []string) ChangeAction {
 	if len(actions) == 0 {
 		return ActionNoOp

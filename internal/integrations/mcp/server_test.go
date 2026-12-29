@@ -413,6 +413,32 @@ func TestHandleSuggestRollback_includesFailurePoint(t *testing.T) {
 	}
 }
 
+func TestUnevaluatedRulesAppearInMCPResults(t *testing.T) {
+	planJSON := `{"format_version":"1.2","resource_changes":[{"address":"aws_s3_bucket_policy.public","mode":"managed","type":"aws_s3_bucket_policy","name":"public","provider_name":"aws","change":{"actions":["create"],"before":null,"after":{},"after_unknown":{"policy":true}}}]}`
+	for name, handler := range map[string]server.ToolHandlerFunc{
+		"analyze_plan":     handleAnalyzePlan,
+		"get_risk_summary": handleGetRiskSummary,
+		"explain_change":   handleExplainChange,
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := mcp.CallToolRequest{}
+			args := map[string]any{"plan_json": planJSON}
+			if name == "explain_change" {
+				args["resource_address"] = "aws_s3_bucket_policy.public"
+			}
+			req.Params.Arguments = args
+			result, err := handler(context.Background(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := result.Content[0].(mcp.TextContent).Text
+			if !strings.Contains(text, "AWS-S3-002") || !strings.Contains(text, "aws_s3_bucket_policy.public") || !strings.Contains(text, "policy") || !strings.Contains(text, "unknown until apply") {
+				t.Fatalf("MCP result missing unevaluated rule: %s", text)
+			}
+		})
+	}
+}
+
 func TestPolicyFindingsAppearInMCPResults(t *testing.T) {
 	planJSON := `{"format_version":"1.2","resource_changes":[{"address":"aws_security_group.open_ssh_world","mode":"managed","type":"aws_security_group","name":"open_ssh_world","provider_name":"aws","change":{"actions":["create"],"before":null,"after":{"ingress":[{"cidr_blocks":["0.0.0.0/0"],"from_port":22,"to_port":22,"protocol":"tcp"}]}}}]}`
 	for name, handler := range map[string]server.ToolHandlerFunc{

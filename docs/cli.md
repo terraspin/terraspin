@@ -34,7 +34,9 @@ terraform plan -json | terraspin [flags]
 
 ### Policy findings
 
-Matching policy rules are shown after the risk summary in text output, in a `Policy Findings` table in Markdown, and in the JSON `findings` array. Each finding includes its severity, rule ID, resource address, message, optional remediation, and source (`builtin` or `custom`). JSON always includes `findings`, using `[]` when nothing matches. The `analyze_plan` and `get_risk_summary` MCP tools include all findings; `explain_change` includes findings for its selected resource.
+Matching policy rules are shown after the risk summary in text output, in a `Policy Findings` table in Markdown, and in the JSON `findings` array. Each finding includes its severity, rule ID, resource address, message, optional remediation, and source (`builtin` or `custom`). JSON always includes `findings`, using `[]` when nothing matches.
+
+A rule that cannot be evaluated because a required `after_unknown` path is unknown is listed under `Not evaluated` in text and Markdown, and in JSON's always-present `unevaluated_rules` array. It is reported only when the resource type, action, and workspace match, no finding was produced, and no known condition rules out a match. Entries contain only the resource address, rule ID, required path, and a factual explanation—not attribute values. The `analyze_plan` and `get_risk_summary` MCP tools include all findings and unevaluated rules; `explain_change` includes those for its selected resource. Empty text and Markdown output omit the section.
 
 ### Exit codes
 

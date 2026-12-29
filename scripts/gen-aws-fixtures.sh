@@ -30,6 +30,7 @@ generated_scenarios=(
   s3_policy_aws_wildcard
   s3_policy_deny_tls
   s3_policy_restricted
+  s3_policy_unknown_arn
   s3_private
   s3_public
   sg_all_traffic_world

@@ -26,6 +26,7 @@
   "s3_policy_aws_wildcard": ["AWS-S3-002"],
   "s3_policy_deny_tls": [],
   "s3_policy_restricted": [],
+  "s3_policy_unknown_arn": [],
   "s3_private": [],
   "s3_public": ["AWS-S3-001", "AWS-S3-002"],
   "sg_all_traffic_world": ["AWS-SG-003"],

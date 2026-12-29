@@ -38,6 +38,7 @@
     }
   ],
   "findings": [],
+  "unevaluated_rules": [],
   "blast_radii": {
     "aws_db_instance.primary": {
       "root_address": "aws_db_instance.primary",

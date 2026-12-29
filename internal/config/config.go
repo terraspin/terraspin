@@ -105,6 +105,14 @@ type RuleMatchResult struct {
 	Address     string `json:"address"`
 }
 
+// UnevaluatedRule identifies a rule whose required plan path is unknown.
+type UnevaluatedRule struct {
+	RuleID  string `json:"rule_id"`
+	Address string `json:"address"`
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
 // DefaultConfig returns a config with LLM defaults.
 func DefaultConfig() *Config {
 	return &Config{

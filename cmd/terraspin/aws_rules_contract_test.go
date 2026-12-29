@@ -55,6 +55,11 @@ func TestAWSExpectedFindings(t *testing.T) {
 				Findings []struct {
 					RuleID string `json:"rule_id"`
 				} `json:"findings"`
+				UnevaluatedRules []struct {
+					RuleID  string `json:"rule_id"`
+					Address string `json:"address"`
+					Path    string `json:"path"`
+				} `json:"unevaluated_rules"`
 			}
 			if err := json.Unmarshal(output, &result); err != nil {
 				t.Fatalf("decode output: %v\n%s", err, output)
@@ -67,6 +72,21 @@ func TestAWSExpectedFindings(t *testing.T) {
 			sort.Strings(want)
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("findings=%v, want %v", got, want)
+			}
+			wantUnevaluated := []struct {
+				RuleID  string `json:"rule_id"`
+				Address string `json:"address"`
+				Path    string `json:"path"`
+			}{}
+			if scenario == "s3_policy_unknown_arn" {
+				wantUnevaluated = append(wantUnevaluated, struct {
+					RuleID  string `json:"rule_id"`
+					Address string `json:"address"`
+					Path    string `json:"path"`
+				}{"AWS-S3-002", "aws_s3_bucket_policy.public", "policy"})
+			}
+			if !reflect.DeepEqual(result.UnevaluatedRules, wantUnevaluated) {
+				t.Fatalf("unevaluated_rules=%v, want %v", result.UnevaluatedRules, wantUnevaluated)
 			}
 		})
 	}
