@@ -51,6 +51,7 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `sg_ingress_rule_ssh_ipv6` | GENERATED | security group ingress rule | 1 | TCP port 22 from `::/0` |
 | `sg_ingress_rule_ssh_world` | GENERATED | security group ingress rule | 1 | TCP port 22 from `0.0.0.0/0` |
 | `sg_ingress_rule_udp_22` | GENERATED | security group ingress rule | 1 | UDP port 22 from `0.0.0.0/0` |
+| `sg_open_range_world` | GENERATED | security group | 1 | public TCP ingress on ports `0-65535` |
 | `sg_open_rdp_world` | GENERATED | security group | 1 | public RDP on port 3389 |
 | `sg_open_ssh_ipv6` | GENERATED | security group | 1 | public IPv6 SSH on port 22 |
 | `sg_open_ssh_world` | GENERATED | security group | 1 | public SSH on port 22 |

@@ -169,6 +169,46 @@ rules:
 	}
 }
 
+func TestLoad_ValidatesPortRange(t *testing.T) {
+	valid := `version: 1
+builtin_rules: false
+rules:
+  - id: range-rule
+    severity: high
+    match:
+      resource_type_pattern: aws_security_group
+      attribute_path: ingress[*].cidr_blocks
+      contains: 0.0.0.0/0
+      port_range:
+        from: ingress[*].from_port
+        to: ingress[*].to_port
+        protocol: ingress[*].protocol
+        port: 22
+        protocols: [tcp]
+`
+	for _, tc := range []struct {
+		name    string
+		content string
+	}{
+		{"port below zero", strings.Replace(valid, "port: 22", "port: -1", 1)},
+		{"port above maximum", strings.Replace(valid, "port: 22", "port: 65536", 1)},
+		{"empty protocols", strings.Replace(valid, "protocols: [tcp]", "protocols: []", 1)},
+		{"invalid path", strings.Replace(valid, "from: ingress[*].from_port", "from: ingress[*].from_port[*]", 1)},
+		{"attribute path 2 conflict", strings.Replace(valid, "      port_range:", "      attribute_path_2: ingress[*].from_port\n      port_range:", 1)},
+		{"missing port", strings.Replace(valid, "        port: 22\n", "", 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".terraspin.yml")
+			if err := os.WriteFile(path, []byte(tc.content), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(path); err == nil {
+				t.Fatal("expected invalid port_range configuration")
+			}
+		})
+	}
+}
+
 func TestValidate_InvalidVersion(t *testing.T) {
 	cfg := &Config{Version: 2}
 	if err := cfg.validate(); err == nil {

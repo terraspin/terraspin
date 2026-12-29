@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/terraspin/terraspin/internal/parser"
@@ -23,6 +26,8 @@ func TestEvaluateRulesBuiltinSSH(t *testing.T) {
 		After: map[string]any{"ingress": []any{map[string]any{
 			"cidr_blocks": []any{"0.0.0.0/0"},
 			"from_port":   float64(22),
+			"to_port":     float64(22),
+			"protocol":    "tcp",
 		}}},
 	}}}
 
@@ -424,6 +429,112 @@ func TestRuleCharacterizationLegacyFallsBackToBefore(t *testing.T) {
 	if !matchRule(Rule{Match: RuleMatch{AttributePath: "settings.port", Value: 5432}}, resource, "") {
 		t.Fatal("expected before value to match when after path is absent")
 	}
+}
+
+func TestPortRangeRuleMatchesExpectedPortsAndProtocols(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		from, to  any
+		protocol  any
+		port      int
+		protocols string
+		want      bool
+	}{
+		{"exact SSH port", float64(22), float64(22), "tcp", 22, "tcp", true},
+		{"SSH at range end", float64(21), float64(22), "6", 22, "tcp", true},
+		{"SSH in all-port range", float64(0), float64(65535), "tcp", 22, "tcp", true},
+		{"SSH not in range", float64(23), float64(65535), "tcp", 22, "tcp", false},
+		{"UDP 22 is not SSH", float64(22), float64(22), "udp", 22, "tcp", false},
+		{"UDP RDP", float64(3389), float64(3389), "17", 3389, "tcp, udp", true},
+		{"all protocols remain separate", float64(0), float64(65535), "-1", 22, "tcp, udp", false},
+		{"null port is unknown", nil, float64(22), "tcp", 22, "tcp", false},
+		{"empty protocol is unknown", float64(22), float64(22), "", 22, "tcp", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := loadPortRangeRule(t, tc.port, tc.protocols)
+			resource := parser.ResourceChange{
+				Type:   "aws_security_group",
+				Action: parser.ActionCreate,
+				After: map[string]any{"ingress": []any{map[string]any{
+					"cidr_blocks": []any{"0.0.0.0/0"},
+					"from_port":   tc.from,
+					"to_port":     tc.to,
+					"protocol":    tc.protocol,
+				}}},
+			}
+			got := len(EvaluateRules(cfg, &parser.PlanAST{Changes: []parser.ResourceChange{resource}})) != 0
+			if got != tc.want {
+				t.Errorf("matched = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPortRangeRuleCorrelatesIngressBlocks(t *testing.T) {
+	cfg := loadPortRangeRule(t, 22, "tcp")
+	resource := parser.ResourceChange{
+		Type:   "aws_security_group",
+		Action: parser.ActionCreate,
+		After: map[string]any{"ingress": []any{
+			map[string]any{"cidr_blocks": []any{"0.0.0.0/0"}, "from_port": float64(80), "to_port": float64(80), "protocol": "tcp"},
+			map[string]any{"cidr_blocks": []any{"10.0.0.0/8"}, "from_port": float64(22), "to_port": float64(22), "protocol": "tcp"},
+		}},
+	}
+	if got := len(EvaluateRules(cfg, &parser.PlanAST{Changes: []parser.ResourceChange{resource}})) != 0; got {
+		t.Fatal("public CIDR and SSH port in different ingress blocks matched")
+	}
+}
+
+func TestPortRangeUnknownAfterDoesNotFallBackToBefore(t *testing.T) {
+	cfg := loadPortRangeRule(t, 22, "tcp")
+	resource := parser.ResourceChange{
+		Type:   "aws_security_group",
+		Action: parser.ActionUpdate,
+		After: map[string]any{"ingress": []any{map[string]any{
+			"cidr_blocks": []any{"0.0.0.0/0"},
+			"from_port":   nil,
+			"to_port":     float64(22),
+			"protocol":    "tcp",
+		}}},
+		Before: map[string]any{"ingress": []any{map[string]any{
+			"cidr_blocks": []any{"0.0.0.0/0"},
+			"from_port":   float64(22),
+			"to_port":     float64(22),
+			"protocol":    "tcp",
+		}}},
+	}
+	if got := len(EvaluateRules(cfg, &parser.PlanAST{Changes: []parser.ResourceChange{resource}})) != 0; got {
+		t.Fatal("unknown after value matched known before value")
+	}
+}
+
+func loadPortRangeRule(t *testing.T, port int, protocols string) *Config {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), ".terraspin.yml")
+	content := fmt.Sprintf(`version: 1
+builtin_rules: false
+rules:
+  - id: test-port-range
+    severity: high
+    match:
+      resource_type_pattern: aws_security_group
+      attribute_path: ingress[*].cidr_blocks
+      contains: 0.0.0.0/0
+      port_range:
+        from: ingress[*].from_port
+        to: ingress[*].to_port
+        protocol: ingress[*].protocol
+        port: %d
+        protocols: [%s]
+`, port, protocols)
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
 }
 
 func TestValuesEqual(t *testing.T) {

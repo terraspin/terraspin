@@ -64,15 +64,25 @@ type Rule struct {
 
 // RuleMatch defines the conditions for a rule to trigger.
 type RuleMatch struct {
-	ResourceTypePattern string `yaml:"resource_type_pattern,omitempty"`
-	AttributePath       string `yaml:"attribute_path,omitempty"`
-	AttributePath2      string `yaml:"attribute_path_2,omitempty"`
-	Value               any    `yaml:"value,omitempty"`
-	Value2              any    `yaml:"value_2,omitempty"`
-	Contains            string `yaml:"contains,omitempty"`
-	Contains2           string `yaml:"contains_2,omitempty"`
-	Action              string `yaml:"action,omitempty"`
-	WorkspacePattern    string `yaml:"workspace_pattern,omitempty"`
+	ResourceTypePattern string     `yaml:"resource_type_pattern,omitempty"`
+	AttributePath       string     `yaml:"attribute_path,omitempty"`
+	AttributePath2      string     `yaml:"attribute_path_2,omitempty"`
+	Value               any        `yaml:"value,omitempty"`
+	Value2              any        `yaml:"value_2,omitempty"`
+	Contains            string     `yaml:"contains,omitempty"`
+	Contains2           string     `yaml:"contains_2,omitempty"`
+	PortRange           *PortRange `yaml:"port_range,omitempty"`
+	Action              string     `yaml:"action,omitempty"`
+	WorkspacePattern    string     `yaml:"workspace_pattern,omitempty"`
+}
+
+// PortRange matches a port and protocol against values in a resource change.
+type PortRange struct {
+	From      string   `yaml:"from"`
+	To        string   `yaml:"to"`
+	Protocol  string   `yaml:"protocol"`
+	Port      *int     `yaml:"port"`
+	Protocols []string `yaml:"protocols"`
 }
 
 // RuleMatchResult describes a single rule match on a resource.
@@ -205,6 +215,34 @@ func (c *Config) validate() error {
 			}
 			if _, err := ParsePath(path.value); err != nil {
 				return fmt.Errorf("rules[%q]: %s %q: %w", r.ID, path.name, path.value, err)
+			}
+		}
+		if portRange := r.Match.PortRange; portRange != nil {
+			if r.Match.AttributePath2 != "" {
+				return fmt.Errorf("rules[%q]: port_range cannot be combined with attribute_path_2", r.ID)
+			}
+			if portRange.Port == nil || *portRange.Port < 0 || *portRange.Port > 65535 {
+				return fmt.Errorf("rules[%q]: port_range.port must be between 0 and 65535", r.ID)
+			}
+			if len(portRange.Protocols) == 0 {
+				return fmt.Errorf("rules[%q]: port_range.protocols must not be empty", r.ID)
+			}
+			for _, protocol := range portRange.Protocols {
+				if strings.TrimSpace(protocol) == "" {
+					return fmt.Errorf("rules[%q]: port_range.protocols must not contain empty values", r.ID)
+				}
+			}
+			for _, path := range []struct {
+				name  string
+				value string
+			}{
+				{"from", portRange.From},
+				{"to", portRange.To},
+				{"protocol", portRange.Protocol},
+			} {
+				if _, err := ParsePath(path.value); err != nil {
+					return fmt.Errorf("rules[%q]: port_range.%s %q: %w", r.ID, path.name, path.value, err)
+				}
 			}
 		}
 	}

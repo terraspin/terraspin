@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/terraspin/terraspin/internal/parser"
@@ -75,6 +77,9 @@ func matchRule(rule Rule, rc parser.ResourceChange, workspace string) bool {
 			return false
 		}
 	}
+	if m.PortRange != nil {
+		return matchesPortRange(rc.After, rc.Before, m)
+	}
 	if m.AttributePath != "" && m.AttributePath2 != "" && (m.Value2 != nil || m.Contains2 != "") {
 		if matched, correlated := matchesCorrelatedAttributes(rc.After, rc.Before, m); correlated {
 			return matched
@@ -104,6 +109,189 @@ func matchesAttribute(after, before map[string]any, rawPath string, expected any
 		}
 	}
 	return false
+}
+
+func matchesPortRange(after, before map[string]any, match RuleMatch) bool {
+	portRange := match.PortRange
+	if portRange == nil || portRange.Port == nil || match.AttributePath2 != "" {
+		return false
+	}
+
+	type condition struct {
+		path     Path
+		values   []any
+		indexed  []IndexedValue
+		wildcard bool
+	}
+	conditions := make([]condition, 0, 4)
+	if match.AttributePath != "" {
+		path, err := ParsePath(match.AttributePath)
+		if err != nil {
+			return false
+		}
+		conditions = append(conditions, condition{path: path})
+	}
+	for _, rawPath := range []string{portRange.From, portRange.To, portRange.Protocol} {
+		path, err := ParsePath(rawPath)
+		if err != nil {
+			return false
+		}
+		conditions = append(conditions, condition{path: path})
+	}
+
+	if after == nil {
+		after = before
+	}
+	wildcardPrefix := ""
+	for i := range conditions {
+		path := conditions[i].path
+		if path.wildcardPrefix != "" {
+			if wildcardPrefix != "" && wildcardPrefix != path.wildcardPrefix {
+				return false
+			}
+			wildcardPrefix = path.wildcardPrefix
+			conditions[i].wildcard = true
+			conditions[i].indexed = path.ResolveIndexed(after)
+		} else {
+			conditions[i].values = path.Resolve(after)
+		}
+	}
+	if wildcardPrefix != "" {
+		for _, condition := range conditions {
+			if !condition.wildcard {
+				return false
+			}
+		}
+	}
+
+	var indices []int
+	if wildcardPrefix != "" {
+		for _, value := range conditions[0].indexed {
+			indices = append(indices, value.Index)
+		}
+		if !conditions[0].wildcard {
+			for _, condition := range conditions {
+				if condition.wildcard {
+					for _, value := range condition.indexed {
+						indices = append(indices, value.Index)
+					}
+					break
+				}
+			}
+		}
+	} else {
+		indices = []int{-1}
+	}
+
+	for _, index := range indices {
+		values := make([][]any, len(conditions))
+		for i, condition := range conditions {
+			if condition.wildcard {
+				for _, value := range condition.indexed {
+					if value.Index == index {
+						values[i] = []any{value.Value}
+						break
+					}
+				}
+			} else {
+				values[i] = condition.values
+			}
+			if len(values[i]) == 0 {
+				break
+			}
+		}
+		if match.AttributePath != "" && !anyAttributeMatches(values[0], match.Value, match.Contains) {
+			continue
+		}
+		fromIndex := 0
+		if match.AttributePath != "" {
+			fromIndex = 1
+		}
+		for _, from := range values[fromIndex] {
+			for _, to := range values[fromIndex+1] {
+				for _, protocol := range values[fromIndex+2] {
+					if portRangeMatches(from, to, protocol, *portRange.Port, portRange.Protocols) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+func anyAttributeMatches(values []any, expected any, contains string) bool {
+	for _, value := range values {
+		if attributeValueMatches(value, expected, contains) {
+			return true
+		}
+	}
+	return false
+}
+
+func portRangeMatches(from, to, protocol any, port int, protocols []string) bool {
+	fromPort, ok := numericPort(from)
+	if !ok {
+		return false
+	}
+	toPort, ok := numericPort(to)
+	if !ok || !portInRange(fromPort, toPort, port) {
+		return false
+	}
+	actualProtocol, ok := normalizedProtocol(protocol)
+	if !ok || actualProtocol == "-1" {
+		return false
+	}
+	for _, allowed := range protocols {
+		if expected, ok := normalizedProtocol(allowed); ok && actualProtocol == expected {
+			return true
+		}
+	}
+	return false
+}
+
+func numericPort(value any) (float64, bool) {
+	var port float64
+	switch value := value.(type) {
+	case int:
+		port = float64(value)
+	case int32:
+		port = float64(value)
+	case int64:
+		port = float64(value)
+	case float32:
+		port = float64(value)
+	case float64:
+		port = value
+	case string:
+		parsed, err := strconv.ParseFloat(value, 64)
+		if err != nil {
+			return 0, false
+		}
+		port = parsed
+	default:
+		return 0, false
+	}
+	return port, !math.IsNaN(port) && !math.IsInf(port, 0) && math.Trunc(port) == port
+}
+
+func portInRange(from, to float64, port int) bool {
+	return from <= float64(port) && float64(port) <= to
+}
+
+func normalizedProtocol(value any) (string, bool) {
+	protocol, ok := value.(string)
+	if !ok || strings.TrimSpace(protocol) == "" {
+		return "", false
+	}
+	switch strings.ToLower(strings.TrimSpace(protocol)) {
+	case "6":
+		return "tcp", true
+	case "17":
+		return "udp", true
+	default:
+		return strings.ToLower(strings.TrimSpace(protocol)), true
+	}
 }
 
 func matchesCorrelatedAttributes(after, before map[string]any, match RuleMatch) (bool, bool) {
