@@ -328,9 +328,7 @@ func evaluatePath(path Path, resource parser.ResourceChange) pathEvaluation {
 				result.values[value.Index] = append(result.values[value.Index], value.Value)
 			}
 		} else {
-			for _, value := range path.Resolve(resource.Before) {
-				result.values[-1] = append(result.values[-1], value)
-			}
+			result.values[-1] = append(result.values[-1], path.Resolve(resource.Before)...)
 		}
 		return result
 	}
@@ -342,9 +340,7 @@ func evaluatePath(path Path, resource parser.ResourceChange) pathEvaluation {
 			result.values[value.Index] = append(result.values[value.Index], value.Value)
 		}
 	} else {
-		for _, value := range path.Resolve(resource.After) {
-			result.values[-1] = append(result.values[-1], value)
-		}
+		result.values[-1] = append(result.values[-1], path.Resolve(resource.After)...)
 	}
 	if len(result.values) == 0 && len(result.unknown) == 0 {
 		if path.wildcardPrefix != "" {
@@ -352,9 +348,7 @@ func evaluatePath(path Path, resource parser.ResourceChange) pathEvaluation {
 				result.values[value.Index] = append(result.values[value.Index], value.Value)
 			}
 		} else {
-			for _, value := range path.Resolve(resource.Before) {
-				result.values[-1] = append(result.values[-1], value)
-			}
+			result.values[-1] = append(result.values[-1], path.Resolve(resource.Before)...)
 		}
 	}
 	return result
