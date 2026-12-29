@@ -186,6 +186,19 @@ rules:
         port: 22
         protocols: [tcp]
 `
+	standalone := strings.NewReplacer(
+		"ingress[*].cidr_blocks", "cidr_ipv4",
+		"ingress[*].from_port", "from_port",
+		"ingress[*].to_port", "to_port",
+		"ingress[*].protocol", "ip_protocol",
+	).Replace(valid)
+	path := filepath.Join(t.TempDir(), ".terraspin.yml")
+	if err := os.WriteFile(path, []byte(standalone), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err != nil {
+		t.Fatalf("valid standalone port_range rejected: %v", err)
+	}
 	for _, tc := range []struct {
 		name    string
 		content string
@@ -204,6 +217,54 @@ rules:
 			}
 			if _, err := Load(path); err == nil {
 				t.Fatal("expected invalid port_range configuration")
+			}
+		})
+	}
+}
+
+func TestLoad_RejectsInconsistentPortRangePaths(t *testing.T) {
+	valid := `version: 1
+builtin_rules: false
+rules:
+  - id: range-rule
+    severity: high
+    match:
+      resource_type_pattern: aws_security_group
+      attribute_path: ingress[*].cidr_blocks
+      contains: 0.0.0.0/0
+      port_range:
+        from: ingress[*].from_port
+        to: ingress[*].to_port
+        protocol: ingress[*].protocol
+        port: 22
+        protocols: [tcp]
+`
+	for _, tc := range []struct {
+		name    string
+		content string
+		want    []string
+	}{
+		{"attribute path without wildcard", strings.Replace(valid, "attribute_path: ingress[*].cidr_blocks", "attribute_path: cidr_blocks", 1), []string{"range-rule", "attribute_path"}},
+		{"different wildcard prefix", strings.Replace(valid, "to: ingress[*].to_port", "to: egress[*].to_port", 1), []string{"range-rule", "port_range.to"}},
+		{"one range path without wildcard", strings.Replace(valid, "to: ingress[*].to_port", "to: ingress[0].to_port", 1), []string{"range-rule", "port_range.to"}},
+		{"protocol minus one", strings.Replace(valid, "protocols: [tcp]", "protocols: [tcp, \"-1\"]", 1), []string{"range-rule", "port_range.protocols", "-1"}},
+		{"empty from path", strings.Replace(valid, "from: ingress[*].from_port", `from: ""`, 1), []string{"range-rule", "port_range.from"}},
+		{"empty to path", strings.Replace(valid, "to: ingress[*].to_port", `to: ""`, 1), []string{"range-rule", "port_range.to"}},
+		{"empty protocol path", strings.Replace(valid, "protocol: ingress[*].protocol", `protocol: ""`, 1), []string{"range-rule", "port_range.protocol"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".terraspin.yml")
+			if err := os.WriteFile(path, []byte(tc.content), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load(path)
+			if err == nil {
+				t.Fatal("expected invalid port_range configuration")
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to mention %q", err, want)
+				}
 			}
 		})
 	}

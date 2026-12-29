@@ -508,6 +508,83 @@ func TestPortRangeUnknownAfterDoesNotFallBackToBefore(t *testing.T) {
 	}
 }
 
+func TestPortRangeRuleMatchesNonWildcardFields(t *testing.T) {
+	rules, err := builtinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sshRule Rule
+	for _, rule := range rules {
+		if rule.ID == "AWS-SG-005" {
+			sshRule = rule
+			break
+		}
+	}
+	resource := parser.ResourceChange{
+		Type:   "aws_vpc_security_group_ingress_rule",
+		Action: parser.ActionCreate,
+		After: map[string]any{
+			"cidr_ipv4":   "0.0.0.0/0",
+			"from_port":   float64(0),
+			"to_port":     float64(65535),
+			"ip_protocol": "6",
+		},
+	}
+	if sshRule.ID == "" || !matchRule(sshRule, resource, "") {
+		t.Fatal("AWS-SG-005 did not match non-wildcard fields in a public port range")
+	}
+}
+
+func TestPortRangeRuleMatchesWideIPv6Ranges(t *testing.T) {
+	ast := &parser.PlanAST{Changes: []parser.ResourceChange{
+		{
+			Type:   "aws_security_group",
+			Action: parser.ActionCreate,
+			After: map[string]any{"ingress": []any{map[string]any{
+				"ipv6_cidr_blocks": []any{"::/0"},
+				"from_port":        float64(0),
+				"to_port":          float64(65535),
+				"protocol":         "tcp",
+			}}},
+		},
+		{
+			Type:   "aws_vpc_security_group_ingress_rule",
+			Action: parser.ActionCreate,
+			After: map[string]any{
+				"cidr_ipv6":   "::/0",
+				"from_port":   float64(0),
+				"to_port":     float64(65535),
+				"ip_protocol": "tcp",
+			},
+		},
+	}}
+	matches := EvaluateRules(&Config{Version: 1}, ast)
+	got := map[string]bool{}
+	for _, match := range matches {
+		got[match.RuleID] = true
+	}
+	if !got["AWS-SG-004"] || !got["AWS-SG-008"] {
+		t.Fatalf("IPv6 range findings = %v, want AWS-SG-004 and AWS-SG-008", got)
+	}
+}
+
+func TestPortRangeDeleteUsesBeforeWhenAfterIsNull(t *testing.T) {
+	cfg := loadPortRangeRule(t, 22, "tcp")
+	resource := parser.ResourceChange{
+		Type:   "aws_security_group",
+		Action: parser.ActionDelete,
+		Before: map[string]any{"ingress": []any{map[string]any{
+			"cidr_blocks": []any{"0.0.0.0/0"},
+			"from_port":   float64(0),
+			"to_port":     float64(65535),
+			"protocol":    "tcp",
+		}}},
+	}
+	if got := len(EvaluateRules(cfg, &parser.PlanAST{Changes: []parser.ResourceChange{resource}})); got != 1 {
+		t.Fatalf("delete matches = %d, want 1", got)
+	}
+}
+
 func loadPortRangeRule(t *testing.T, port int, protocols string) *Config {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), ".terraspin.yml")

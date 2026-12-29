@@ -231,17 +231,36 @@ func (c *Config) validate() error {
 				if strings.TrimSpace(protocol) == "" {
 					return fmt.Errorf("rules[%q]: port_range.protocols must not contain empty values", r.ID)
 				}
+				if strings.TrimSpace(protocol) == "-1" {
+					return fmt.Errorf("rules[%q]: port_range.protocols must not contain -1", r.ID)
+				}
 			}
-			for _, path := range []struct {
+			paths := []struct {
 				name  string
 				value string
+				path  Path
 			}{
-				{"from", portRange.From},
-				{"to", portRange.To},
-				{"protocol", portRange.Protocol},
-			} {
-				if _, err := ParsePath(path.value); err != nil {
-					return fmt.Errorf("rules[%q]: port_range.%s %q: %w", r.ID, path.name, path.value, err)
+				{name: "from", value: portRange.From},
+				{name: "to", value: portRange.To},
+				{name: "protocol", value: portRange.Protocol},
+			}
+			for i := range paths {
+				path, err := ParsePath(paths[i].value)
+				if err != nil {
+					return fmt.Errorf("rules[%q]: port_range.%s %q: %w", r.ID, paths[i].name, paths[i].value, err)
+				}
+				paths[i].path = path
+			}
+			wildcardPrefix := paths[0].path.wildcardPrefix
+			for _, path := range paths[1:] {
+				if path.path.wildcardPrefix != wildcardPrefix {
+					return fmt.Errorf("rules[%q]: port_range.%s must use the same wildcard form and prefix as port_range.from, port_range.to, and port_range.protocol", r.ID, path.name)
+				}
+			}
+			if r.Match.AttributePath != "" {
+				attributePath, _ := ParsePath(r.Match.AttributePath)
+				if attributePath.wildcardPrefix != wildcardPrefix {
+					return fmt.Errorf("rules[%q]: attribute_path must use the same wildcard form and prefix as port_range.from, port_range.to, and port_range.protocol", r.ID)
 				}
 			}
 		}

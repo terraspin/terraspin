@@ -162,7 +162,7 @@ Regex paths are not supported.
 
 ### Port ranges
 
-`port_range` matches when the configured port is between `from` and `to` (inclusive) and the resource protocol is listed. Port values must be 0-65535 and `protocols` must not be empty. Protocol numbers `6` and `17` are treated as `tcp` and `udp`; protocol `-1` never matches. Missing, null, empty, and unknown values do not match.
+`port_range` matches when the configured port is between `from` and `to` (inclusive) and the resource protocol is listed. Port values must be 0-65535; `protocols` must not be empty or contain `-1`. The `from`, `to`, and `protocol` fields must be valid, non-empty paths that either all omit `[*]` or all use the same wildcard prefix. If `attribute_path` is set, it must use the same wildcard form and prefix. Protocol numbers `6` and `17` are treated as `tcp` and `udp`; protocol `-1` never matches. Missing, null, empty, and unknown values do not match.
 
 ```yaml
 match:
@@ -179,7 +179,7 @@ match:
 
 ### Wildcard correlation
 
-When wildcard paths in `attribute_path` and `port_range` share the same prefix before `[*]`, all conditions must match the same list element. Port-range paths with different wildcard prefixes do not match. The `port_range` condition cannot be combined with `attribute_path_2`. Legacy `attribute_path` and `attribute_path_2` correlation remains unchanged.
+Wildcard paths in `attribute_path` and `port_range` must share the same prefix before `[*]`, so all port-range conditions match the same list element. The `port_range` condition cannot be combined with `attribute_path_2`. For legacy `attribute_path` and `attribute_path_2`, different wildcard prefixes, or a wildcard on only one path, are evaluated independently.
 
 ```yaml
 rules:
