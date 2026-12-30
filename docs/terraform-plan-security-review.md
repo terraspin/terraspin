@@ -1,8 +1,8 @@
 # How to review a Terraform plan for AWS security risks before apply
 
-This guide shows how to use Terraspin v0.3.0 to review a `terraform show -json` plan for AWS security risks before `terraform apply`.
+This guide shows how to use Terraspin v0.4.0 to review a `terraform show -json` plan for AWS security risks before `terraform apply`.
 
-Last verified: 2026-12-05, Terraspin v0.3.0.
+Last verified: 2026-12-30, Terraspin v0.4.0.
 
 Every command below was run against the plan fixtures in this repository (`testdata/aws/` and `testdata/plan_blast_fanout.json`).
 
@@ -35,7 +35,7 @@ The fixture plan opens SSH (port 22) to `0.0.0.0/0`. Terraspin scores it CRITICA
   next: fix the finding above and plan again
 ```
 
-`--no-ai` guarantees a rule-based run: no LLM request is made and nothing is sent anywhere. Output is available as text, JSON, or Markdown with `--format`.
+`--no-ai` guarantees a rule-based run: no LLM request is made. It does not disable configured Slack notifications or `--post-comment`; without either integration active, the command makes no network requests. Output is available as text, JSON, or Markdown with `--format`.
 
 ## How do I produce the plan JSON Terraspin reads?
 
@@ -61,7 +61,7 @@ This fixture exits 1 and prints `FAIL: plan risk critical meets --fail-on=high t
 terraspin --no-ai --fail-on high testdata/aws/sg_clean/plan.json
 ```
 
-Exit codes: `0` success, `1` `--fail-on` threshold exceeded, `2` input or parsing error, `3` MCP server error. To leave the analysis on a pull request, add `--post-comment`, which writes the full output as a GitHub PR or GitLab MR comment using the standard CI token environment variables (`GITHUB_TOKEN`, or `GITLAB_TOKEN`/`CI_JOB_TOKEN`).
+Exit codes: `0` success, `1` `--fail-on` threshold exceeded, `2` input or parsing error, `3` MCP server error. To leave the analysis on a pull request, add `--post-comment`, which sends the complete Markdown-formatted report as a GitHub PR or GitLab MR comment using the standard CI token environment variables (`GITHUB_TOKEN`, or `GITLAB_TOKEN`/`CI_JOB_TOKEN`). The comment is always Markdown, regardless of `--format`; stdout still follows the selected format. See the [CLI Reference](cli.md#analyze-command-default).
 
 ## How do I add my own rule?
 
@@ -121,4 +121,4 @@ The default transport is stdio, which opens no TCP listener. SSE is available wi
 
 ## What does it not check?
 
-The built-in rules inspect plan values only; they do not query AWS and do not read Terraform source. Missing, `null`, and unknown values never match a rule that expects an explicit value. IAM and S3 policy rules parse JSON and correlate configured fields within one statement, but do not evaluate `Condition`; `NotAction`, `NotResource`, and `NotPrincipal` are also outside their scope. [Built-in AWS rules](aws-rules.md) documents these limitations. Values Terraform does not mark sensitive can remain visible in `diff` output, and LLM prompts include resource addresses; see the [Security Model](security.md) for the verified boundaries.
+The built-in rules inspect plan values only; they do not query AWS and do not read Terraform source. Missing and `null` values do not match explicit expectations. Unknown required paths are reported as `Not evaluated` when the known conditions still allow a rule to match. IAM and S3 policy rules parse JSON and correlate configured fields within one statement, but do not evaluate `Condition`; `NotAction`, `NotResource`, and `NotPrincipal` are also outside their scope. [Built-in AWS rules](aws-rules.md) documents these limitations. Values Terraform does not mark sensitive can remain visible in `diff` output, and LLM prompts include resource addresses; see the [Security Model](security.md) for the verified boundaries.

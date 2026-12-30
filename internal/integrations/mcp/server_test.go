@@ -10,6 +10,21 @@ import (
 	"github.com/terraspin/terraspin/internal/analyzer"
 )
 
+func TestNewServerUsesProvidedVersion(t *testing.T) {
+	response := NewServer("v0.4.0").HandleMessage(t.Context(), []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	result, ok := response.(mcp.JSONRPCResponse)
+	if !ok {
+		t.Fatalf("response = %T, want JSONRPCResponse", response)
+	}
+	initialized, ok := result.Result.(mcp.InitializeResult)
+	if !ok {
+		t.Fatalf("result = %T, want InitializeResult", result.Result)
+	}
+	if initialized.ServerInfo.Version != "v0.4.0" {
+		t.Fatalf("server version = %q, want v0.4.0", initialized.ServerInfo.Version)
+	}
+}
+
 func TestPlanFromArgs_returnsErrorOnMissingPlanJSON(t *testing.T) {
 	_, _, _, err := planFromArgs(map[string]any{})
 	if err == nil {

@@ -1,6 +1,6 @@
 # Security Model
 
-This is a code-derived model of Terraspin v0.3.x, not a guarantee. **[VERIFIED]** statements cite the implementation or tests; **[NOT VERIFIED]** statements identify limits not covered by a dedicated security test. Code references use stable file and symbol names rather than line numbers. Earlier releases (v0.1.0) behave differently; see [SECURITY.md](../SECURITY.md).
+This is a code-derived model of Terraspin v0.4.x, not a guarantee. **[VERIFIED]** statements cite the implementation or tests; **[NOT VERIFIED]** statements identify limits not covered by a dedicated security test. Code references use stable file and symbol names rather than line numbers. Earlier releases (v0.1.0) behave differently; see [SECURITY.md](../SECURITY.md).
 
 ## Trust Boundaries
 
@@ -33,7 +33,7 @@ This is a code-derived model of Terraspin v0.3.x, not a guarantee. **[VERIFIED]*
 
 ## Local and CI Outputs
 
-- **[VERIFIED]** `cmd/terraspin.postToCI` embeds complete analyze output in a GitHub PR comment or GitLab MR note. These outputs contain resource addresses, risk data, blast-radius information, and any narrative. `internal/integrations.NewGitHubClientFromEnv` uses `GITHUB_TOKEN`; `NewGitLabClientFromEnv` uses `GITLAB_TOKEN` or `CI_JOB_TOKEN`.
+- **[VERIFIED]** `cmd/terraspin.postToCI` embeds the Markdown analyze report in a GitHub PR comment or GitLab MR note, regardless of `--format`, omitting the report's duplicate title and risk-summary sections. These comments contain resource addresses, risk data, blast-radius information, findings, and narrative. `internal/integrations.NewGitHubClientFromEnv` uses `GITHUB_TOKEN`; `NewGitLabClientFromEnv` uses `GITLAB_TOKEN` or `CI_JOB_TOKEN`.
 - **[VERIFIED]** Rule `description` and `remediation` values from `.terraspin.yml` appear in local output and PR/MR comments, so configuration from an untrusted PR can insert displayed text.
 - **[VERIFIED]** `cmd/terraspin.notifySlack` and `internal/integrations.SlackWebhook.SendRiskNotification` send the risk tier, score, action counts, and narrative summary when configured.
 - **[VERIFIED]** Claude, OpenAI, Ollama, and Bedrock provider failures are returned to Analyze and diff, which print errors or fallback warnings to stderr. Existing HTTP-provider implementations include non-success response bodies; Bedrock maps Smithy HTTP response status to `HTTPError`. Treat provider errors as potentially sensitive.
