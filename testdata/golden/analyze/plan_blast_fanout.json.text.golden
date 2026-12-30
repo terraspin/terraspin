@@ -1,21 +1,24 @@
-            .-.
-            |  '-._           CRITICAL  100/100   Fell over.
-      ______|      '-._       ████████████████████████████████████████████
+
+            .-.               CRITICAL  100/100   Fell over.
+            |  '-._           ████████████████████████████████████████████
+      ______|      '-._
      |______|       _.-'      3 delete   11 update
             |  _.-'           11 dependents affected
-
   ----------'-'---------
 
-delete   aws_db_instance.primary                                  critical 100
+  delete   aws_db_instance.primary                                critical 100
            affects  aws_lambda_function: direct0, direct1, direct2, direct3,
                     direct4, direct5
-           then  aws_lambda_function: transitive0, transitive1, transitive2
-delete   aws_db_instance.alpha                                    critical 100
+           then     aws_lambda_function: transitive0, transitive1,
+                    transitive2
+
+  delete   aws_db_instance.alpha                                  critical 100
            affects  aws_lambda_function: alpha_dependent
-delete   aws_db_instance.beta                                     critical 100
+
+  delete   aws_db_instance.beta                                   critical 100
            affects  aws_lambda_function: beta_dependent
 
-11 low-risk changes hidden, use -v to show
+  11 low-risk changes hidden, use -v to show
 
-next: confirm a restorable backup of aws_db_instance.primary,
+  next: confirm a restorable backup of aws_db_instance.primary,
         aws_db_instance.alpha, aws_db_instance.beta

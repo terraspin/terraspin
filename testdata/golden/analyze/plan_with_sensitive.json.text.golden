@@ -1,14 +1,15 @@
-            .-.
-            |  '-._           CRITICAL  100/100   Fell over.
-      ______|      '-._       ████████████████████████████████████████████
+
+            .-.               CRITICAL  100/100   Fell over.
+            |  '-._           ████████████████████████████████████████████
+      ______|      '-._
      |______|       _.-'      1 delete   1 update   1 create
             |  _.-'           No dependents, no findings.
-
   ----------'-'---------
 
-delete   aws_s3_bucket.data                                       critical 100
-update   aws_db_instance.replica                                       high 60
+  delete   aws_s3_bucket.data                                     critical 100
 
-1 low-risk change hidden, use -v to show
+  update   aws_db_instance.replica                                     high 60
 
-next: confirm a restorable backup of aws_s3_bucket.data
+  1 low-risk change hidden, use -v to show
+
+  next: confirm a restorable backup of aws_s3_bucket.data

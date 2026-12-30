@@ -120,6 +120,88 @@ func TestFormatText_showsBlastRadiusForCritical(t *testing.T) {
 	}
 }
 
+func TestFormatTextCriticalFanoutExactLayout(t *testing.T) {
+	ast := &parser.PlanAST{}
+	score := &analyzer.PlanScore{Overall: analyzer.RiskScore{Tier: analyzer.TierCritical, Score: 100}}
+	blast := map[string]*analyzer.BlastRadius{}
+	for _, address := range []string{"aws_db_instance.primary", "aws_db_instance.alpha", "aws_db_instance.beta"} {
+		ast.Changes = append(ast.Changes, parser.ResourceChange{Address: address, Type: "aws_db_instance", Action: parser.ActionDelete})
+		score.ResourceScores = append(score.ResourceScores, analyzer.ResourceRiskScore{Address: address, Action: parser.ActionDelete, Tier: analyzer.TierCritical, Score: 100})
+	}
+	for i := range 11 {
+		address := fmt.Sprintf("aws_instance.low%d", i)
+		ast.Changes = append(ast.Changes, parser.ResourceChange{Address: address, Type: "aws_instance", Action: parser.ActionUpdate})
+		score.ResourceScores = append(score.ResourceScores, analyzer.ResourceRiskScore{Address: address, Action: parser.ActionUpdate, Tier: analyzer.TierLow, Score: 10})
+	}
+	deps := func(prefix string, n int) []analyzer.DependentResource {
+		result := make([]analyzer.DependentResource, n)
+		for i := range result {
+			result[i] = analyzer.DependentResource{Address: fmt.Sprintf("aws_lambda_function.%s%d", prefix, i), Type: "aws_lambda_function"}
+		}
+		return result
+	}
+	blast["aws_db_instance.primary"] = &analyzer.BlastRadius{
+		DirectDeps: deps("direct", 6),
+		TransitiveDeps: []analyzer.DependentResource{
+			{Address: "aws_lambda_function.transitive0", Type: "aws_lambda_function"},
+			{Address: "aws_lambda_function.transitive1", Type: "aws_lambda_function"},
+			{Address: "aws_lambda_function.transitive2", Type: "aws_lambda_function"},
+		},
+	}
+	blast["aws_db_instance.alpha"] = &analyzer.BlastRadius{DirectDeps: []analyzer.DependentResource{{Address: "aws_lambda_function.alpha_dependent", Type: "aws_lambda_function"}}}
+	blast["aws_db_instance.beta"] = &analyzer.BlastRadius{DirectDeps: []analyzer.DependentResource{{Address: "aws_lambda_function.beta_dependent", Type: "aws_lambda_function"}}}
+
+	want := "\n            .-.               CRITICAL  100/100   Fell over.\n" +
+		"            |  '-._           ████████████████████████████████████████████\n" +
+		"      ______|      '-._\n" +
+		"     |______|       _.-'      3 delete   11 update\n" +
+		"            |  _.-'           11 dependents affected\n" +
+		"  ----------'-'---------\n\n" +
+		"  delete   aws_db_instance.primary                                critical 100\n" +
+		"           affects  aws_lambda_function: direct0, direct1, direct2, direct3,\n" +
+		"                    direct4, direct5\n" +
+		"           then     aws_lambda_function: transitive0, transitive1,\n" +
+		"                    transitive2\n\n" +
+		"  delete   aws_db_instance.alpha                                  critical 100\n" +
+		"           affects  aws_lambda_function: alpha_dependent\n\n" +
+		"  delete   aws_db_instance.beta                                   critical 100\n" +
+		"           affects  aws_lambda_function: beta_dependent\n\n" +
+		"  11 low-risk changes hidden, use -v to show\n\n" +
+		"  next: confirm a restorable backup of aws_db_instance.primary,\n" +
+		"        aws_db_instance.alpha, aws_db_instance.beta\n"
+	if got := FormatText(ast, score, blast, nil, false, false); got != want {
+		t.Fatalf("full critical layout differs\nwant:\n%q\ngot:\n%q", want, got)
+	}
+}
+
+func TestFormatTextLongWordsStayWhole(t *testing.T) {
+	address := "aws_instance." + strings.Repeat("x", 90)
+	message := strings.Repeat("word", 20)
+	ast := &parser.PlanAST{Changes: []parser.ResourceChange{{Address: address, Type: "aws_instance", Action: parser.ActionUpdate}}}
+	score := &analyzer.PlanScore{
+		Overall:        analyzer.RiskScore{Tier: analyzer.TierHigh, Score: 60},
+		ResourceScores: []analyzer.ResourceRiskScore{{Address: address, Action: parser.ActionUpdate, Tier: analyzer.TierHigh, Score: 60}},
+		Findings:       []analyzer.Finding{{Address: address, Severity: "high", Message: message}},
+	}
+	out := FormatText(ast, score, nil, nil, false, false)
+	if !strings.Contains(out, "  update   "+address+"\n           high 60") {
+		t.Fatalf("long address should stay intact and move risk to its own row: %s", out)
+	}
+	if !strings.Contains(out, "high     "+message+"\n") {
+		t.Fatalf("long finding word was split: %s", out)
+	}
+}
+
+func TestFormatTextNarrativeKeepsOriginalLines(t *testing.T) {
+	narr := &ai.Narrative{Provider: "claude", Summary: "1. First step.\n2. Second step.", RiskAssessment: "Line one\rline two\tline three\x00!"}
+	out := FormatText(&parser.PlanAST{}, &analyzer.PlanScore{Overall: analyzer.RiskScore{Tier: analyzer.TierLow, Score: 20}}, nil, narr, false, false)
+	for _, want := range []string{"  AI analysis (claude)\n", "    1. First step.\n    2. Second step.\n", "    Line one line two line three!\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing narrative lines %q in:\n%s", want, out)
+		}
+	}
+}
+
 func TestFormatJSON_validStructure(t *testing.T) {
 	ast := &parser.PlanAST{TerraformVersion: "1.7.2", Changes: []parser.ResourceChange{
 		{Address: "a", Type: "aws_s3_bucket", Action: parser.ActionCreate},
@@ -365,6 +447,25 @@ func TestFormatTextTierHeaderBarAndScorePrecision(t *testing.T) {
 			if !foundHeader {
 				t.Fatalf("missing tier mood %q: %s", tc.mood, out)
 			}
+			right := func(row int) string {
+				runes := []rune(lines[row])
+				if len(runes) <= 30 {
+					return ""
+				}
+				return strings.TrimSpace(string(runes[30:]))
+			}
+			if !strings.Contains(right(1), strings.ToUpper(string(tc.tier))) || !strings.Contains(right(1), formatScore(tc.score)+"/100") {
+				t.Errorf("tier and score not on side row 1: %q", lines[1])
+			}
+			if !strings.HasPrefix(right(2), "█") || len([]rune(right(2))) != 44 {
+				t.Errorf("bar not on side row 2: %q", lines[2])
+			}
+			if right(3) != "" {
+				t.Errorf("side row 3 must be blank, got %q", lines[3])
+			}
+			if !strings.Contains(right(4), "No changes") || !strings.Contains(right(5), "No dependents, no findings.") {
+				t.Errorf("actions and summary not on side rows 4 and 5: %q / %q", lines[4], lines[5])
+			}
 			if got := len([]rune(bar)); got != 44 {
 				t.Errorf("score bar has %d runes, want 44", got)
 			}
@@ -463,7 +564,7 @@ func TestFormatTextGroupsAndCapsDependents(t *testing.T) {
 		"aws_db_instance.alpha": {DirectDeps: []analyzer.DependentResource{{Address: "aws_lambda_function.direct0", Type: "aws_lambda_function"}}},
 	}
 	out := FormatText(ast, score, blast, nil, false, false)
-	for _, want := range []string{"affects  aws_lambda_function:", "then  module.app.aws_sqs_queue:", "and 2 more, use -v to show"} {
+	for _, want := range []string{"affects  aws_lambda_function:", "then     module.app.aws_sqs_queue:", "and 2 more, use -v to show"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing dependency display %q: %s", want, out)
 		}
@@ -541,8 +642,8 @@ func TestFormatTextLLMNarrativeWrappingSanitizationAndLongAddress(t *testing.T) 
 	if strings.ContainsAny(out, "\x1b\x00\t") {
 		t.Fatalf("control character leaked: %q", out)
 	}
-	if !strings.Contains(out, address[:60]) || !strings.Contains(out, address[60:]) {
-		t.Fatalf("long address was truncated: %s", out)
+	if !strings.Contains(out, address) || !strings.Contains(out, "           high 84.6") {
+		t.Fatalf("long address was split or risk was lost: %s", out)
 	}
 	for i, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		for _, r := range line {
@@ -550,8 +651,8 @@ func TestFormatTextLLMNarrativeWrappingSanitizationAndLongAddress(t *testing.T) 
 				t.Errorf("line %d contains control rune %U", i+1, r)
 			}
 		}
-		if got := len([]rune(line)); got > 78 {
-			t.Errorf("line %d has %d runes (>78): %q", i+1, got, line)
+		if got := len([]rune(line)); got > 78 && !strings.Contains(line, address) {
+			t.Errorf("line %d has %d runes (>78) without an overlong address: %q", i+1, got, line)
 		}
 		if strings.TrimRight(line, " \t") != line {
 			t.Errorf("line %d has trailing whitespace: %q", i+1, line)
@@ -572,7 +673,7 @@ func TestFormatTextStripsPlanAndConfigControls(t *testing.T) {
 		UnevaluatedRules: []config.UnevaluatedRule{{Address: address, RuleID: "RULE-2", Paths: []string{"ingress\x00ports"}}},
 	}
 	out := FormatText(ast, score, nil, nil, false, false)
-	if strings.ContainsAny(out, "\x1b\x00\t\r") || !strings.Contains(out, "aws_lambda_function.web[31m") || !strings.Contains(out, "line oneline two") || !strings.Contains(out, "ingressports") {
+	if strings.ContainsAny(out, "\x1b\x00\t\r") || !strings.Contains(out, "aws_lambda_function.web[31m") || !strings.Contains(out, "line one line two") || !strings.Contains(out, "ingressports") {
 		t.Fatalf("control characters were not removed from input: %q", out)
 	}
 }
@@ -607,8 +708,8 @@ func TestFormatTextColorDoesNotChangeLayout(t *testing.T) {
 	score := &analyzer.PlanScore{Overall: analyzer.RiskScore{Tier: analyzer.TierCritical, Score: 90}, ResourceScores: []analyzer.ResourceRiskScore{{Address: "aws_db_instance.p", Action: parser.ActionDelete, Tier: analyzer.TierCritical, Score: 90}}}
 	plain := FormatText(ast, score, nil, nil, false, false)
 	colored := FormatText(ast, score, nil, nil, false, true)
-	if !strings.Contains(colored, "\x1b[31m") || !strings.Contains(colored, "\x1b[1m") || !strings.Contains(colored, "\x1b[2m") {
-		t.Fatalf("ANSI tier, address, or dim styling missing: %q", colored)
+	if !strings.Contains(colored, "\x1b[31mdelete") || !strings.Contains(colored, "\x1b[31m") || !strings.Contains(colored, "\x1b[2m") {
+		t.Fatalf("ANSI tier, action, or dim styling missing: %q", colored)
 	}
 	if got := stripANSI(colored); got != plain {
 		t.Fatalf("color changed layout\nplain:\n%s\ncolored without ANSI:\n%s", plain, got)
@@ -621,6 +722,58 @@ func TestFormatTextColorDoesNotChangeLayout(t *testing.T) {
 		if !strings.Contains(out, tc.code+"m") {
 			t.Errorf("%s output missing ANSI color %s: %q", tc.tier, tc.code, out)
 		}
+	}
+}
+
+func TestFormatTextColorRoles(t *testing.T) {
+	ast := &parser.PlanAST{Changes: []parser.ResourceChange{
+		{Address: "aws_db_instance.primary", Type: "aws_db_instance", Action: parser.ActionDelete},
+		{Address: "aws_instance.replace", Type: "aws_instance", Action: parser.ActionReplace},
+		{Address: "aws_instance.update", Type: "aws_instance", Action: parser.ActionUpdate},
+		{Address: "aws_instance.create", Type: "aws_instance", Action: parser.ActionCreate},
+		{Address: "aws_instance.hidden", Type: "aws_instance", Action: parser.ActionUpdate},
+	}}
+	score := &analyzer.PlanScore{
+		Overall: analyzer.RiskScore{Tier: analyzer.TierCritical, Score: 60},
+		ResourceScores: []analyzer.ResourceRiskScore{
+			{Address: "aws_db_instance.primary", Action: parser.ActionDelete, Tier: analyzer.TierCritical, Score: 60},
+			{Address: "aws_instance.replace", Action: parser.ActionReplace, Tier: analyzer.TierHigh, Score: 80},
+			{Address: "aws_instance.update", Action: parser.ActionUpdate, Tier: analyzer.TierMedium, Score: 50},
+			{Address: "aws_instance.create", Action: parser.ActionCreate, Tier: analyzer.TierMedium, Score: 20},
+			{Address: "aws_instance.hidden", Action: parser.ActionUpdate, Tier: analyzer.TierLow, Score: 10},
+		},
+		Findings: []analyzer.Finding{{Address: "aws_instance.update", RuleID: "RULE-1", Severity: "high", Message: "Finding message.", Remediation: "Fix content."}},
+	}
+	blast := map[string]*analyzer.BlastRadius{"aws_db_instance.primary": {DirectDeps: []analyzer.DependentResource{{Address: "aws_lambda_function.direct", Type: "aws_lambda_function"}}, TransitiveDeps: []analyzer.DependentResource{{Address: "aws_sqs_queue.later", Type: "aws_sqs_queue"}}}}
+	narr := &ai.Narrative{Provider: "test", Summary: "Narrative text."}
+	out := FormatText(ast, score, blast, narr, false, true)
+	for _, want := range []string{
+		"\x1b[31mdelete", "\x1b[93mreplace", "\x1b[33mupdate", "\x1b[32mcreate",
+		"\x1b[31m████", "\x1b[2m░", "\x1b[2mFell over.",
+		"\x1b[93mhigh\x1b[0m", "\x1b[32mfix:\x1b[0m Fix content.",
+		"\x1b[2mRULE-1\x1b[0m", "\x1b[2maffects  \x1b[0maws_lambda_function:",
+		"\x1b[2mthen     \x1b[0maws_sqs_queue:", "\x1b[32mnext:\x1b[0m", "\x1b[2m1 low-risk change hidden, use -v to show\x1b[0m",
+		"    Narrative text.",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing color role %q in %q", want, out)
+		}
+	}
+	if strings.Contains(out, "\x1b[2mFinding message.") || strings.Contains(out, "\x1b[2mFix content.") || strings.Contains(out, "\x1b[2mNarrative text.") {
+		t.Fatalf("normal text was dimmed: %q", out)
+	}
+}
+
+func TestFormatTextLongSummaryContinuesBesideAndBelowArt(t *testing.T) {
+	score := &analyzer.PlanScore{
+		Overall:          analyzer.RiskScore{Tier: analyzer.TierHigh, Score: 60},
+		Findings:         make([]analyzer.Finding, 10000),
+		UnevaluatedRules: make([]config.UnevaluatedRule, 10000),
+	}
+	out := FormatText(&parser.PlanAST{}, score, nil, nil, false, false)
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if !strings.Contains(lines[5], "10000 policy findings") || !strings.Contains(lines[6], "evaluated") {
+		t.Fatalf("wrapped summary did not occupy side rows 5 and 6:\n%s", out)
 	}
 }
 

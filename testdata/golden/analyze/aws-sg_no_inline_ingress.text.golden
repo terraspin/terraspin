@@ -1,16 +1,15 @@
            ||
            ||                 LOW  25/100   Spinning steady.
     .------''------.          ███████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-    '-._        _.-'          1 create
-        '-.  .-'              4 rules not evaluated
-           \/
+    '-._        _.-'
+        '-.  .-'              1 create
+           \/                 4 rules not evaluated
   ------------------
 
+  1 low-risk change hidden, use -v to show
 
-1 low-risk change hidden, use -v to show
+  not evaluated
+    aws_security_group.no_inline_ingress: ingress is unknown until apply; not
+      evaluated: AWS-SG-001, AWS-SG-002, AWS-SG-003, AWS-SG-004
 
-not evaluated
-  aws_security_group.no_inline_ingress: ingress is unknown until apply; not
-  evaluated: AWS-SG-001, AWS-SG-002, AWS-SG-003, AWS-SG-004
-
-next: check the values marked not evaluated before applying
+  next: check the values marked not evaluated before applying

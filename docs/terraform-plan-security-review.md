@@ -19,20 +19,20 @@ terraspin --no-ai testdata/aws/sg_open_ssh_world/plan.json
 The fixture plan opens SSH (port 22) to `0.0.0.0/0`. Terraspin scores it CRITICAL and reports the matching rule:
 
 ```text
-            .-.
-            |  '-._           CRITICAL  85/100   Fell over.
-      ______|      '-._       █████████████████████████████████████░░░░░░░
+
+            .-.               CRITICAL  85/100   Fell over.
+            |  '-._           █████████████████████████████████████░░░░░░░
+      ______|      '-._
      |______|       _.-'      1 create
             |  _.-'           1 policy finding
-
   ----------'-'---------
 
-create   aws_security_group.open_ssh_world                         critical 85
+  create   aws_security_group.open_ssh_world                       critical 85
            critical SSH is open to the internet.
                     fix: Restrict SSH access to trusted CIDR ranges.
                     AWS-SG-001
 
-next: fix the finding above and plan again
+  next: fix the finding above and plan again
 ```
 
 `--no-ai` guarantees a rule-based run: no LLM request is made and nothing is sent anywhere. Output is available as text, JSON, or Markdown with `--format`.

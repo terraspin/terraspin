@@ -28,9 +28,15 @@ terraform plan -json | terraspin [flags]
 | `--llm`          | `claude` | LLM provider: `bedrock`, `claude`, `openai`, `ollama`    |
 | `--model`        | _(none)_ | Model name (provider default if empty)                      |
 | `--ollama-host`  | `http://localhost:11434` | Ollama host URL                                |
-| `-v`             | `false`  | Show all risk tiers including medium and low                |
+| `-v`             | `false`  | Show low-risk changes and complete dependent lists          |
 | `--config`       | `.terraspin.yml` | Path to config file                                  |
 | `--post-comment` | `false`  | Post analysis as GitHub PR / GitLab MR comment              |
+
+### Text output
+
+Text is the default format. Its report places the overall tier and score, action counts, and impact summary beside the risk illustration, then lists changed resources, findings, dependents, and next steps. Lines wrap at 78 columns without splitting words or resource addresses; an individual long word or address can exceed that width. When a resource address leaves too little room, its tier and score move to the next line.
+
+`-v` shows low-risk changes (normally summarized as a count) and the complete direct and transitive dependent lists (normally capped). Text output uses ANSI colors only when writing to an interactive terminal. Color is disabled for redirected output, `TERM=dumb`, and PR/MR comments; setting `NO_COLOR` to any non-empty value also disables it. JSON and Markdown output are not colorized.
 
 ### Policy findings
 

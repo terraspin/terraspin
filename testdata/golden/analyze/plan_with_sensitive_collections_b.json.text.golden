@@ -1,12 +1,11 @@
            ||
            ||                 LOW  20/100   Spinning steady.
     .------''------.          █████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-    '-._        _.-'          1 update
-        '-.  .-'              No dependents, no findings.
-           \/
+    '-._        _.-'
+        '-.  .-'              1 update
+           \/                 No dependents, no findings.
   ------------------
 
+  1 low-risk change hidden, use -v to show
 
-1 low-risk change hidden, use -v to show
-
-next: no rule matched, review the diff as usual
+  next: no rule matched, review the diff as usual

@@ -16,10 +16,14 @@ import (
 // FormatText renders the compact terminal report.
 func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string]*analyzer.BlastRadius, narr *ai.Narrative, verbose bool, colorOptions ...bool) string {
 	color := len(colorOptions) > 0 && colorOptions[0]
-	var b strings.Builder
+	var sections []string
+	appendSection := func(b *strings.Builder) {
+		if section := strings.TrimSuffix(b.String(), "\n"); section != "" {
+			sections = append(sections, section)
+		}
+	}
+
 	counts := ast.CountByAction()
-	actions := actionSummary(counts)
-	stats := sideSummary(ast, score, blast)
 	tier := score.Overall.Tier
 	if tier == "" {
 		tier = analyzer.TierLow
@@ -27,22 +31,33 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 	art := tierArt(tier)
 	side := make([]string, len(art))
 	side[1] = tierStyle(tier, strings.ToUpper(string(tier)), color) + "  " + formatScore(score.Overall.Score) + "/100   " + dim(tierMood(tier), color)
-	side[2] = tierStyle(tier, scoreBar(score.Overall.Score), color)
-	side[3] = dim(actions, color)
-	statLines := wrapText(stats, 48)
+	filled, empty := scoreBarParts(score.Overall.Score)
+	side[2] = tierStyle(tier, filled, color) + dim(empty, color)
+	side[4] = actionSummary(counts)
+	statLines := wrapText(sideSummary(ast, score, blast), 48)
 	if len(statLines) > 0 {
-		side[4] = dim(statLines[0], color)
+		side[5] = statLines[0]
 	}
+	if len(statLines) > 1 {
+		side[6] = statLines[1]
+	}
+	var header strings.Builder
 	for i, row := range art {
-		if len(row) < 30 {
+		if strings.TrimSpace(row) != "" {
+			artRow := strings.TrimRight(row, " ")
+			row = tierStyle(tier, artRow, color) + strings.Repeat(" ", max(0, 30-runeLen(artRow)))
+		}
+		if runeLen(row) < 30 {
 			row += strings.Repeat(" ", 30-runeLen(row))
 		}
-		writeTextLine(&b, row+side[i])
+		writeTextLine(&header, row+side[i])
 	}
-	for _, line := range statLines[1:] {
-		writeTextLine(&b, strings.Repeat(" ", 30)+dim(line, color))
+	if len(statLines) > 2 {
+		for _, line := range statLines[2:] {
+			writeTextLine(&header, strings.Repeat(" ", 30)+line)
+		}
 	}
-	b.WriteByte('\n')
+	appendSection(&header)
 
 	findingsByAddress := make(map[string][]analyzer.Finding)
 	for _, finding := range score.Findings {
@@ -58,49 +73,54 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 			hiddenLow++
 			continue
 		}
-		renderResource(&b, rs, findings, blast[rs.Address], verbose, color)
+		var resource strings.Builder
+		renderResource(&resource, rs, findings, blast[rs.Address], verbose, color)
+		appendSection(&resource)
 	}
 	if hiddenLow > 0 {
-		b.WriteByte('\n')
 		unit := "changes"
 		if hiddenLow == 1 {
 			unit = "change"
 		}
-		writeWrapped(&b, "", fmt.Sprintf("%d low-risk %s hidden, use -v to show", hiddenLow, unit), "", 78, false)
+		var hidden strings.Builder
+		writeWrappedStyled(&hidden, "  ", fmt.Sprintf("%d low-risk %s hidden, use -v to show", hiddenLow, unit), "  ", 78, func(value string) string { return dim(value, color) })
+		appendSection(&hidden)
 	}
 
 	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
-		b.WriteByte('\n')
-		writeTextLine(&b, "not evaluated")
+		var unevaluated strings.Builder
+		writeTextLine(&unevaluated, "  not evaluated")
 		for _, group := range groups {
-			writeWrapped(&b, "  ", group.String(), "  ", 78, false)
+			writeWrapped(&unevaluated, "    ", group.String(), "      ", 78)
 		}
+		appendSection(&unevaluated)
 	}
 
-	steps := nextSteps(ast, score)
-	b.WriteByte('\n')
-	for i, step := range steps {
-		prefix := "      "
+	var next strings.Builder
+	for i, step := range nextSteps(ast, score) {
+		prefix := "        "
 		if i == 0 {
-			prefix = "next: "
+			prefix = "  " + ansiColor("32", "next:", color) + " "
 		}
-		writeWrapped(&b, prefix, step, "        ", 78, false)
+		writeWrapped(&next, prefix, step, "        ", 78)
 	}
+	appendSection(&next)
 
 	if narr != nil && narr.Provider != "" && narr.Provider != "rule-based" {
-		b.WriteByte('\n')
-		writeTextLine(&b, "AI analysis ("+cleanText(narr.Provider)+")")
-		writeNarrativeField(&b, "Summary", narr.Summary, color)
-		writeNarrativeField(&b, "Risk assessment", narr.RiskAssessment, color)
+		var narrative strings.Builder
+		writeTextLine(&narrative, "  AI analysis ("+cleanText(narr.Provider)+")")
+		writeNarrativeField(&narrative, "Summary", narr.Summary)
+		writeNarrativeField(&narrative, "Risk assessment", narr.RiskAssessment)
 		if len(narr.Recommendations) > 0 {
-			writeTextLine(&b, "  Recommendations")
+			writeTextLine(&narrative, "  Recommendations")
 			for _, recommendation := range narr.Recommendations {
-				writeWrapped(&b, "    - ", recommendation, "      ", 78, color)
+				writeNarrativeLines(&narrative, "    - ", recommendation, "      ", 78)
 			}
 		}
-		writeNarrativeField(&b, "Rollback strategy", narr.RollbackStrategy, color)
+		writeNarrativeField(&narrative, "Rollback strategy", narr.RollbackStrategy)
+		appendSection(&narrative)
 	}
-	return strings.TrimRight(b.String(), "\n") + "\n"
+	return strings.Join(sections, "\n\n") + "\n"
 }
 
 func tierArt(tier analyzer.RiskTier) []string {
@@ -108,7 +128,7 @@ func tierArt(tier analyzer.RiskTier) []string {
 	case analyzer.TierLow:
 		return []string{"           ||", "           ||", "    .------''------.", "    '-._        _.-'", "        '-.  .-'", "           \\/", "  ------------------"}
 	case analyzer.TierCritical:
-		return []string{"            .-.", "            |  '-._", "      ______|      '-._", "     |______|       _.-'", "            |  _.-'", "", "  ----------'-'---------"}
+		return []string{"", "            .-.", "            |  '-._", "      ______|      '-._", "     |______|       _.-'", "            |  _.-'", "  ----------'-'---------"}
 	default:
 		return []string{"                 //", "       _        //", "      / ''--.._//", "     /         ''--._", "     '-._        _.-'", "  ( (    \\  _.-'   ) )", "  --------\\/----------"}
 	}
@@ -175,9 +195,9 @@ func plural(n int, singular, plural string) string {
 	return plural
 }
 
-func scoreBar(score float64) string {
-	filled := int(math.Round(math.Max(0, math.Min(100, score)) * 44 / 100))
-	return strings.Repeat("█", filled) + strings.Repeat("░", 44-filled)
+func scoreBarParts(score float64) (filled, empty string) {
+	count := int(math.Round(math.Max(0, math.Min(100, score)) * 44 / 100))
+	return strings.Repeat("█", count), strings.Repeat("░", 44-count)
 }
 
 func formatScore(score float64) string {
@@ -188,9 +208,6 @@ func formatScore(score float64) string {
 }
 
 func tierStyle(tier analyzer.RiskTier, value string, color bool) string {
-	if !color {
-		return value
-	}
 	code := "33"
 	switch tier {
 	case analyzer.TierCritical:
@@ -200,19 +217,24 @@ func tierStyle(tier analyzer.RiskTier, value string, color bool) string {
 	case analyzer.TierLow:
 		code = "32"
 	}
+	return ansiColor(code, value, color)
+}
+
+func actionStyle(action, value string, color bool) string {
+	code := map[string]string{"delete": "31", "replace": "93", "update": "33", "create": "32"}[action]
+	return ansiColor(code, value, color)
+}
+
+func ansiColor(code, value string, color bool) string {
+	if !color || code == "" || value == "" {
+		return value
+	}
 	return "\x1b[" + code + "m" + value + "\x1b[0m"
 }
 
 func dim(value string, color bool) string {
-	if color {
+	if color && value != "" {
 		return "\x1b[2m" + value + "\x1b[0m"
-	}
-	return value
-}
-
-func bold(value string, color bool) string {
-	if color {
-		return "\x1b[1m" + value + "\x1b[0m"
 	}
 	return value
 }
@@ -221,32 +243,25 @@ func renderResource(b *strings.Builder, rs analyzer.ResourceRiskScore, findings 
 	address := cleanText(rs.Address)
 	action := cleanText(string(rs.Action))
 	risk := cleanText(string(rs.Tier)) + " " + formatScore(rs.Score)
-	leftWidth := 9 + runeLen(address)
-	if leftWidth+runeLen(risk)+1 <= 78 {
-		padding := strings.Repeat(" ", max(1, 78-leftWidth-runeLen(risk)))
-		writeTextLine(b, fmt.Sprintf("%-9s%s%s%s", action, bold(address, color), padding, tierStyle(rs.Tier, risk, color)))
+	leftWidth := 11 + runeLen(address)
+	actionField := actionStyle(action, fmt.Sprintf("%-9s", action), color)
+	if leftWidth+runeLen(risk) <= 78 {
+		padding := strings.Repeat(" ", 78-leftWidth-runeLen(risk))
+		writeTextLine(b, "  "+actionField+address+padding+tierStyle(rs.Tier, risk, color))
 	} else {
-		runes := []rune(address)
-		capacity := 69
-		chunk := min(capacity, len(runes))
-		writeTextLine(b, fmt.Sprintf("%-9s%s", action, bold(string(runes[:chunk]), color)))
-		runes = runes[chunk:]
-		for len(runes) > 0 {
-			chunk = min(66, len(runes))
-			writeTextLine(b, strings.Repeat(" ", 12)+bold(string(runes[:chunk]), color))
-			runes = runes[chunk:]
-		}
-		writeTextLine(b, strings.Repeat(" ", 12)+tierStyle(rs.Tier, risk, color))
+		writeTextLine(b, "  "+actionField+address)
+		writeTextLine(b, strings.Repeat(" ", 11)+tierStyle(rs.Tier, risk, color))
 	}
 	for _, finding := range findings {
 		severity := cleanText(strings.ToLower(finding.Severity))
-		message := cleanText(finding.Message)
-		prefix := strings.Repeat(" ", 11) + tierStyle(analyzer.TierFromName(severity), severity, color) + strings.Repeat(" ", max(1, 8-runeLen(severity)))
-		writeWrapped(b, prefix, message, strings.Repeat(" ", 19), 78, color)
+		label := tierStyle(analyzer.TierFromName(severity), severity, color) + strings.Repeat(" ", max(0, 9-runeLen(severity)))
+		prefix := strings.Repeat(" ", 11) + label
+		writeWrapped(b, prefix, finding.Message, strings.Repeat(" ", 20), 78)
 		if finding.Remediation != "" {
-			writeWrapped(b, strings.Repeat(" ", 20)+"fix: ", finding.Remediation, strings.Repeat(" ", 25), 78, color)
+			prefix := strings.Repeat(" ", 20) + ansiColor("32", "fix:", color) + " "
+			writeWrapped(b, prefix, finding.Remediation, strings.Repeat(" ", 25), 78)
 		}
-		writeWrapped(b, strings.Repeat(" ", 20), finding.RuleID, strings.Repeat(" ", 20), 78, false)
+		writeWrappedStyled(b, strings.Repeat(" ", 20), finding.RuleID, strings.Repeat(" ", 20), 78, func(value string) string { return dim(value, color) })
 	}
 	if blast != nil {
 		renderDependents(b, "affects", blast.DirectDeps, verbose, color)
@@ -285,10 +300,11 @@ func renderDependents(b *strings.Builder, label string, deps []analyzer.Dependen
 		}
 		shown += limit
 		value := group.name + ": " + strings.Join(group.items[:limit], ", ")
-		writeWrapped(b, "           "+label+"  ", value, strings.Repeat(" ", 20), 78, color)
+		labelField := label + strings.Repeat(" ", max(0, 9-runeLen(label)))
+		writeWrapped(b, "           "+dim(labelField, color), value, strings.Repeat(" ", 20), 77)
 	}
 	if !verbose && shown < len(deps) {
-		writeWrapped(b, strings.Repeat(" ", 20), fmt.Sprintf("and %d more, use -v to show", len(deps)-shown), strings.Repeat(" ", 20), 78, color)
+		writeWrapped(b, strings.Repeat(" ", 20), fmt.Sprintf("and %d more, use -v to show", len(deps)-shown), strings.Repeat(" ", 20), 78)
 	}
 }
 
@@ -372,32 +388,44 @@ func nextSteps(ast *parser.PlanAST, score *analyzer.PlanScore) []string {
 	return steps
 }
 
-func writeNarrativeField(b *strings.Builder, label, value string, color bool) {
-	value = cleanText(value)
-	if value == "" {
+func writeNarrativeField(b *strings.Builder, label, value string) {
+	if cleanText(value) == "" {
 		return
 	}
 	writeTextLine(b, "  "+label)
-	writeWrapped(b, "    ", value, "    ", 78, color)
+	writeNarrativeLines(b, "    ", value, "    ", 78)
 }
 
-func writeWrapped(b *strings.Builder, prefix, value, continuation string, width int, color bool) {
-	value = cleanText(value)
+func writeNarrativeLines(b *strings.Builder, prefix, value, continuation string, width int) {
+	for i, sourceLine := range strings.Split(value, "\n") {
+		linePrefix := prefix
+		if i > 0 {
+			linePrefix = continuation
+		}
+		if cleanText(sourceLine) == "" {
+			writeTextLine(b, "")
+			continue
+		}
+		writeWrapped(b, linePrefix, sourceLine, continuation, width)
+	}
+}
+
+func writeWrapped(b *strings.Builder, prefix, value, continuation string, width int) {
+	writeWrappedStyled(b, prefix, value, continuation, width, nil)
+}
+
+func writeWrappedStyled(b *strings.Builder, prefix, value, continuation string, width int, style func(string) string) {
 	lines := wrapText(value, width-runeLen(prefix))
-	if len(lines) == 0 {
-		return
+	for i, line := range lines {
+		linePrefix := prefix
+		if i > 0 {
+			linePrefix = continuation
+		}
+		if style != nil {
+			line = style(line)
+		}
+		writeTextLine(b, linePrefix+line)
 	}
-	writeTextLine(b, prefix+maybeDim(lines[0], color))
-	for _, line := range lines[1:] {
-		writeTextLine(b, continuation+maybeDim(line, color))
-	}
-}
-
-func maybeDim(value string, enabled bool) string {
-	if enabled {
-		return dim(value, true)
-	}
-	return value
 }
 
 func wrapText(value string, width int) []string {
@@ -414,15 +442,6 @@ func wrapText(value string, width int) []string {
 		}
 	}
 	for _, word := range words {
-		wordRunes := []rune(word)
-		if len(wordRunes) > width {
-			flush()
-			for len(wordRunes) > width {
-				lines = append(lines, string(wordRunes[:width]))
-				wordRunes = wordRunes[width:]
-			}
-			word = string(wordRunes)
-		}
 		if line != "" && runeLen(line)+1+runeLen(word) > width {
 			flush()
 		}
@@ -438,10 +457,15 @@ func wrapText(value string, width int) []string {
 
 func cleanText(value string) string {
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
+		switch r {
+		case '\n', '\r', '\t':
+			return ' '
+		default:
+			if unicode.IsControl(r) {
+				return -1
+			}
+			return r
 		}
-		return r
 	}, value))
 }
 

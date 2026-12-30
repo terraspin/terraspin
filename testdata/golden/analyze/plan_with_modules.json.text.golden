@@ -1,17 +1,21 @@
-            .-.
-            |  '-._           CRITICAL  100/100   Fell over.
-      ______|      '-._       ████████████████████████████████████████████
+
+            .-.               CRITICAL  100/100   Fell over.
+            |  '-._           ████████████████████████████████████████████
+      ______|      '-._
      |______|       _.-'      2 delete   1 replace   2 update   1 create
             |  _.-'           No dependents, no findings.
-
   ----------'-'---------
 
-update   aws_instance.gateway                                        medium 30
-replace  module.database.aws_db_instance.primary                  critical 100
-delete   module.database.aws_security_group.db                    critical 100
-delete   module.network.aws_vpc.main                              critical 100
-update   module.database.module.replica.aws_db_instance.replica1       high 60
+  update   aws_instance.gateway                                      medium 30
 
-1 low-risk change hidden, use -v to show
+  replace  module.database.aws_db_instance.primary                critical 100
 
-next: confirm a restorable backup of module.database.aws_db_instance.primary
+  delete   module.database.aws_security_group.db                  critical 100
+
+  delete   module.network.aws_vpc.main                            critical 100
+
+  update   module.database.module.replica.aws_db_instance.replica1     high 60
+
+  1 low-risk change hidden, use -v to show
+
+  next: confirm a restorable backup of module.database.aws_db_instance.primary
