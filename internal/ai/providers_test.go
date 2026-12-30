@@ -16,6 +16,9 @@ func TestBuildAnalysisPrompt_forbidsUnsafeRollbackCommands(t *testing.T) {
 			t.Errorf("prompt does not forbid %q", unsafe)
 		}
 	}
+	if !strings.Contains(prompt, "Never describe this plan as safe or risk-free") {
+		t.Error("prompt permits a safety claim")
+	}
 }
 
 func TestBuildRuleBasedNarrativeUsesSafeRollbackGuidance(t *testing.T) {

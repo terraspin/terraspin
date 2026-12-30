@@ -30,10 +30,9 @@ Plan scored low (0/100) with 0 critical or high-risk changes. Changes to databas
 - [ ] Verify dependent resources are healthy
 
 ### Rollback Strategy
-1. terraform state pull > backup.tfstate (save current state)
-2. terraform destroy -target=<failed resource> (revert specific resource)
-3. terraform apply -var-file=previous.tfvars (re-apply last known good config)
-4. For stateful resources: restore from most recent backup/snapshot (RDS snapshot, EBS snapshot, S3 versioning)
+1. Before applying, save the state: terraform state pull > backup.tfstate
+2. To undo a change, revert the configuration commit, run terraform plan, review it, then apply.
+3. Reverting configuration does not restore deleted data. Recover it from a snapshot, backup, or object versions.
 
 ### Next Steps
 1. Review changes above to confirm they match expectations

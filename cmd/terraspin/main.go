@@ -141,6 +141,13 @@ func main() {
 		}
 	}
 
+	color := false
+	if format == "text" {
+		if stdout, statErr := os.Stdout.Stat(); statErr == nil {
+			color = terminalColorEnabled(stdout.Mode(), os.Getenv("NO_COLOR"), os.Getenv("TERM"), postComment)
+		}
+	}
+
 	var output string
 	switch format {
 	case "json":
@@ -153,7 +160,16 @@ func main() {
 	case "markdown":
 		output = formatter.FormatMarkdown(ast, score, blast, narr)
 	default:
-		output = formatter.FormatText(ast, score, blast, narr, verbose)
+		textNarr := narr
+		if narr != nil && narr.Provider == "llm" {
+			copy := *narr
+			copy.Provider = llmProvider
+			if cfg.LLM != nil && cfg.LLM.Provider != "" {
+				copy.Provider = cfg.LLM.Provider
+			}
+			textNarr = &copy
+		}
+		output = formatter.FormatText(ast, score, blast, textNarr, verbose, color)
 	}
 	fmt.Println(output)
 
@@ -172,6 +188,10 @@ func main() {
 			os.Exit(exitCode)
 		}
 	}
+}
+
+func terminalColorEnabled(mode os.FileMode, noColor, term string, postComment bool) bool {
+	return !postComment && mode&os.ModeCharDevice != 0 && noColor == "" && term != "dumb"
 }
 
 func printUsage() {

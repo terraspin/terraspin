@@ -32,6 +32,6 @@
     ],
     "critical_changes": null,
     "risk_assessment": "Plan scored low (0/100) with 0 critical or high-risk changes. Changes to databases, networking, DNS, or IAM can cause cascading outages. Verify dependencies, ensure rollback plans are in place, and apply during a maintenance window if critical resources are affected.",
-    "rollback_strategy": "1. terraform state pull \u003e backup.tfstate (save current state)\n2. terraform destroy -target=\u003cfailed resource\u003e (revert specific resource)\n3. terraform apply -var-file=previous.tfvars (re-apply last known good config)\n4. For stateful resources: restore from most recent backup/snapshot (RDS snapshot, EBS snapshot, S3 versioning)"
+    "rollback_strategy": "1. Before applying, save the state: terraform state pull \u003e backup.tfstate\n2. To undo a change, revert the configuration commit, run terraform plan, review it, then apply.\n3. Reverting configuration does not restore deleted data. Recover it from a snapshot, backup, or object versions."
   }
 }

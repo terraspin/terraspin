@@ -93,13 +93,13 @@ func TestAWSFixturesParse(t *testing.T) {
 	}
 	var unevaluatedLines []string
 	for _, line := range strings.Split(string(noIngress), "\n") {
-		if strings.Contains(line, "not evaluated:") {
+		if strings.Contains(line, "aws_security_group.no_inline_ingress:") || strings.Contains(line, "evaluated:") {
 			unevaluatedLines = append(unevaluatedLines, strings.TrimSpace(line))
 		}
 	}
 	wantLine := "aws_security_group.no_inline_ingress: ingress is unknown until apply; not evaluated: AWS-SG-001, AWS-SG-002, AWS-SG-003, AWS-SG-004"
-	if len(unevaluatedLines) != 1 || unevaluatedLines[0] != wantLine {
-		t.Fatalf("sg_no_inline_ingress lines = %v, want one grouped line", unevaluatedLines)
+	if got := strings.Join(unevaluatedLines, " "); got != wantLine {
+		t.Fatalf("sg_no_inline_ingress lines = %v, joined %q; want %q", unevaluatedLines, got, wantLine)
 	}
 
 	secret := "SYNTH_DB_PASSWORD_DO_NOT_USE"

@@ -61,11 +61,11 @@ Analyze this plan and return ONLY valid JSON with these exact keys:
 {
   "summary": "2-3 sentence plain-English summary for a non-technical manager",
   "critical_changes": ["one string per critical/high change explaining business impact"],
-  "risk_assessment": "1-2 sentences on why this plan is risky or safe",
+  "risk_assessment": "1-2 sentences on plan risk and uncertainty; never call the plan safe or risk-free",
   "recommendations": ["specific actionable check before applying — not 'review changes'"],
   "rollback_strategy": "numbered steps to recover if apply fails — specific commands where possible"
 }
-Do not recommend terraform destroy -target as rollback. Do not recommend terraform state push as rollback; it only changes state records and does not restore deleted resources.`)
+Do not recommend terraform destroy -target as rollback. Do not recommend terraform state push as rollback; it only changes state records and does not restore deleted resources. Never describe this plan as safe or risk-free.`)
 	return b.String()
 }
 

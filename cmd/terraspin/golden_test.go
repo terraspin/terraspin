@@ -36,6 +36,14 @@ func TestCLIGolden(t *testing.T) {
 			})
 		}
 	}
+	for _, fixture := range []string{"aws/rds_insecure/plan.json", "aws/sg_no_inline_ingress/plan.json"} {
+		relative := strings.TrimPrefix(filepath.ToSlash(filepath.Dir(fixture)), "aws/")
+		name := "aws-" + strings.ReplaceAll(relative, "/", "-")
+		t.Run("analyze/"+name+"/text", func(t *testing.T) {
+			goldenOutput(t, repoRoot, filepath.Join("analyze", name+".text"), runGoldenCLI(t, binary, "--no-ai", filepath.Join(repoRoot, "testdata", fixture)))
+		})
+	}
+
 	sshFixture := filepath.Join(repoRoot, "testdata", "aws", "sg_open_ssh_world", "plan.json")
 	for _, format := range []string{"text", "json", "markdown"} {
 		t.Run("analyze/aws-sg_open_ssh_world/"+format, func(t *testing.T) {
