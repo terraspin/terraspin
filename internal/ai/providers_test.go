@@ -9,6 +9,29 @@ import (
 	"testing"
 )
 
+func TestBuildAnalysisPrompt_forbidsUnsafeRollbackCommands(t *testing.T) {
+	prompt := BuildAnalysisPrompt(nil, "high", 60, nil)
+	for _, unsafe := range []string{"terraform destroy -target", "terraform state push"} {
+		if !strings.Contains(prompt, "Do not recommend "+unsafe) {
+			t.Errorf("prompt does not forbid %q", unsafe)
+		}
+	}
+}
+
+func TestBuildRuleBasedNarrativeUsesSafeRollbackGuidance(t *testing.T) {
+	narr := BuildRuleBasedNarrative("high", 60, nil, "", "", "", nil, nil, nil, nil)
+	for _, unsafe := range []string{"destroy -target", "previous.tfvars", "state push"} {
+		if strings.Contains(narr.RollbackStrategy, unsafe) {
+			t.Errorf("rollback strategy contains unsafe advice %q: %s", unsafe, narr.RollbackStrategy)
+		}
+	}
+	for _, guidance := range []string{"terraform state pull > backup.tfstate", "revert the configuration commit", "snapshot, backup, or object versions"} {
+		if !strings.Contains(narr.RollbackStrategy, guidance) {
+			t.Errorf("rollback strategy missing %q", guidance)
+		}
+	}
+}
+
 func TestBuildAnalysisPrompt_containsRiskAndResources(t *testing.T) {
 	changes := []PlanChangeSummary{
 		{Address: "aws_db_instance.p", Action: "delete", Tier: "critical", BlastDesc: "2 affected"},

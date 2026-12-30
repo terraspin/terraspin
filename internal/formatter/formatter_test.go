@@ -11,6 +11,26 @@ import (
 	"github.com/terraspin/terraspin/internal/parser"
 )
 
+func TestFormattersDoNotEmitUnsafeRollbackSuggestions(t *testing.T) {
+	ast := &parser.PlanAST{}
+	score := &analyzer.PlanScore{Overall: analyzer.RiskScore{Tier: analyzer.TierHigh, Score: 60}}
+	narr := ai.BuildRuleBasedNarrative("high", 60, nil, "", "", "", nil, nil, nil, nil)
+
+	text := FormatText(ast, score, nil, narr, false)
+	markdown := FormatMarkdown(ast, score, nil, narr)
+	jsonOutput, err := FormatJSON(ast, score, nil, narr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for format, output := range map[string]string{"text": text, "markdown": markdown, "JSON": jsonOutput} {
+		for _, unsafe := range []string{"destroy -target", "previous.tfvars", "state push"} {
+			if strings.Contains(output, unsafe) {
+				t.Errorf("%s output contains unsafe rollback suggestion %q", format, unsafe)
+			}
+		}
+	}
+}
+
 func TestFormatText_showsNarrative(t *testing.T) {
 	ast := &parser.PlanAST{TerraformVersion: "1.0"}
 	score := &analyzer.PlanScore{

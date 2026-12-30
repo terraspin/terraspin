@@ -64,7 +64,8 @@ Analyze this plan and return ONLY valid JSON with these exact keys:
   "risk_assessment": "1-2 sentences on why this plan is risky or safe",
   "recommendations": ["specific actionable check before applying — not 'review changes'"],
   "rollback_strategy": "numbered steps to recover if apply fails — specific commands where possible"
-}`)
+}
+Do not recommend terraform destroy -target as rollback. Do not recommend terraform state push as rollback; it only changes state records and does not restore deleted resources.`)
 	return b.String()
 }
 
@@ -82,7 +83,7 @@ func BuildRuleBasedNarrative(riskTier string, riskScore float64, criticalChanges
 		AffectedByTier:        affectedByTier,
 		CriticalChanges:       criticalChanges,
 		RiskAssessment:        fmt.Sprintf("Plan scored %s (%.0f/100) with %d critical or high-risk changes. Changes to databases, networking, DNS, or IAM can cause cascading outages. Verify dependencies, ensure rollback plans are in place, and apply during a maintenance window if critical resources are affected.", riskTier, riskScore, len(criticalChanges)),
-		RollbackStrategy:      "1. terraform state pull > backup.tfstate (save current state)\n2. terraform destroy -target=<failed resource> (revert specific resource)\n3. terraform apply -var-file=previous.tfvars (re-apply last known good config)\n4. For stateful resources: restore from most recent backup/snapshot (RDS snapshot, EBS snapshot, S3 versioning)",
+		RollbackStrategy:      "1. Before applying, save the state: terraform state pull > backup.tfstate\n2. To undo a change, revert the configuration commit, run terraform plan, review it, then apply.\n3. Reverting configuration does not restore deleted data. Recover it from a snapshot, backup, or object versions.",
 	}
 	if recs == nil {
 		recs = []string{"Review all changes before applying", "Ensure recent state backup exists", "Verify dependent resources are healthy"}
@@ -222,6 +223,6 @@ func ParseNarrativeFromLLM(text string) *Narrative {
 		Summary:          "LLM response was not parseable as JSON. Review raw output.",
 		RiskAssessment:   "Could not parse LLM output. Check the raw response.",
 		Recommendations:  []string{"Ensure the LLM returns valid JSON", "Review the plan manually"},
-		RollbackStrategy: "Apply the previous known-good Terraform state version.",
+		RollbackStrategy: "1. Before applying, save the state: terraform state pull > backup.tfstate\n2. To undo a change, revert the configuration commit, run terraform plan, review it, then apply.\n3. Reverting configuration does not restore deleted data. Recover it from a snapshot, backup, or object versions.",
 	}
 }

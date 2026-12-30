@@ -476,62 +476,43 @@ func handleSuggestRollback(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		b.WriteString("**Failure point:** not specified (general strategy)\n\n")
 	}
 
-	var deletes, creates, replaces, updates []string
+	var changes []string
 	for _, c := range ast.Changes {
-		switch c.Action {
-		case parser.ActionDelete:
-			deletes = append(deletes, c.Address)
-		case parser.ActionCreate:
-			creates = append(creates, c.Address)
-		case parser.ActionReplace:
-			replaces = append(replaces, c.Address)
-		case parser.ActionUpdate:
-			updates = append(updates, c.Address)
+		if c.Action == parser.ActionNoOp || c.Action == parser.ActionRead {
+			continue
 		}
+		changes = append(changes, fmt.Sprintf("- `%s`: %s", c.Address, c.Action))
 	}
 
 	b.WriteString("### Recovery Steps\n\n")
+	b.WriteString("1. Before applying, save the state: `terraform state pull > backup.tfstate`.\n")
+	b.WriteString("2. To undo a change, revert the configuration commit, run `terraform plan`, review it, then apply.\n")
+	b.WriteString("3. Reverting configuration does not restore deleted data. Recover it from a snapshot, backup, or object versions.\n")
 
-	if len(deletes) > 0 || len(replaces) > 0 {
-		b.WriteString("1. **Restore deleted/destroyed resources** — roll back to the previous Terraform state:\n")
-		b.WriteString("   ```\n   terraform state push <previous-state-backup>\n   ```\n")
-		b.WriteString("   Or re-apply the previous known-good configuration.\n\n")
-	}
-
-	if len(creates) > 0 {
-		b.WriteString("2. **Remove orphaned created resources** — if creation succeeded but subsequent steps failed, remove:\n")
-		for _, addr := range creates {
-			b.WriteString(fmt.Sprintf("   - `%s`\n", addr))
+	if len(changes) > 0 {
+		b.WriteString("\n### Plan changes\n\n")
+		for _, change := range changes {
+			b.WriteString(change + "\n")
 		}
-		b.WriteString("\n")
-	}
-
-	if len(updates) > 0 {
-		b.WriteString("3. **Revert in-place updates** — re-run terraform apply with the previous version of the configuration.\n\n")
 	}
 
 	if failurePoint != "" {
-		b.WriteString(fmt.Sprintf("4. **Failure point recovery** — `%s` requires manual intervention:\n", failurePoint))
+		b.WriteString(fmt.Sprintf("\n### Failure point recovery\n\n`%s` requires manual intervention.\n", failurePoint))
 		if br, ok := blast[failurePoint]; ok && br.TotalAffected > 0 {
-			b.WriteString(fmt.Sprintf("   - %d resources depended on this. Verify they are in a consistent state.\n", br.TotalAffected))
+			b.WriteString(fmt.Sprintf("- %d dependent resources may need consistency checks.\n", br.TotalAffected))
 		}
-		b.WriteString("   - Check Terraform state and AWS/GCP/Azure console for partial state.\n")
-		b.WriteString("   - Restore from backup if the resource is a database or stateful service.\n")
+		b.WriteString("- Inspect Terraform state and the provider for partial apply results; state records do not contain resource data.\n")
 	}
 
 	b.WriteString("\n### Database Recovery\n\n")
-	b.WriteString("If a database resource (RDS, DynamoDB, etc.) was affected:\n")
-	b.WriteString("- Verify the most recent automated snapshot exists\n")
-	b.WriteString("- Restore from snapshot: `aws rds restore-db-instance-from-db-snapshot`\n")
-	b.WriteString("- Update connection strings in dependent applications\n")
+	b.WriteString("For an affected database or storage service, reverting configuration does not recover its contents. Confirm a restorable snapshot, backup, or object versions, then use that provider's recovery procedure and verify dependent applications.\n")
 
 	b.WriteString("\n### Recommended Checks Before Recovery\n\n")
-	b.WriteString("- Verify the plan's `--fail-on` threshold was appropriate\n")
-	b.WriteString("- Check that the S3 backend (or remote state store) has versioning enabled\n")
-	b.WriteString("- Ensure the state file itself was not corrupted during the failed apply\n")
-	b.WriteString("- Review recent changes in version control for the affected resource configurations\n")
+	b.WriteString("- Inspect Terraform state and provider resources for partial apply results.\n")
+	b.WriteString("- Backend history can recover a state file, but not deleted resource data.\n")
+	b.WriteString("- Review the configuration commit being reverted and the resulting plan before applying.\n")
 
 	return textResult(b.String()), nil
 }
 
-const rollbackOneLiner = "Apply the previous known-good Terraform state version. For destroyed resources, restore from the most recent backup or snapshot.\n"
+const rollbackOneLiner = "1. Before applying, save the state: terraform state pull > backup.tfstate\n2. To undo a change, revert the configuration commit, run terraform plan, review it, then apply.\n3. Reverting configuration does not restore deleted data. Recover it from a snapshot, backup, or object versions.\n"
