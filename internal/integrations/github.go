@@ -19,11 +19,15 @@ type GitHubClient struct {
 
 // NewGitHubClientFromEnv builds a client from CI environment variables.
 func NewGitHubClientFromEnv() *GitHubClient {
+	apiBase := os.Getenv("GITHUB_API_URL")
+	if apiBase == "" {
+		apiBase = "https://api.github.com"
+	}
 	return &GitHubClient{
 		Token:   os.Getenv("GITHUB_TOKEN"),
 		Repo:    os.Getenv("GITHUB_REPOSITORY"),
 		PRNum:   prNumFromEnv(),
-		APIBase: "https://api.github.com",
+		APIBase: apiBase,
 	}
 }
 

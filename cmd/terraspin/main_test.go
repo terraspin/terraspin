@@ -42,6 +42,17 @@ func TestTerminalColorEnabled(t *testing.T) {
 	}
 }
 
+func TestMarkdownCommentBodyOmitsDuplicateTitleAndRisk(t *testing.T) {
+	input := "## 🌀 Terraspin Plan Analysis\n\n**Terraform:** 1.10.0 · **Risk:** high (72)\n\n| Action | Count |\n|--------|-------|\n| create | 1 |\n\n### Risk\n**Score:** 72/100  ·  **Level:** HIGH\n\n### Resource Changes\n1 create\n"
+	got := markdownCommentBody(input)
+	if strings.Contains(got, "Terraspin Plan Analysis") || strings.Contains(got, "**Risk:**") || strings.Contains(got, "### Risk") || strings.Contains(got, "**Score:**") {
+		t.Fatalf("comment body repeats the title or risk: %q", got)
+	}
+	if !strings.HasPrefix(got, "| Action | Count |") {
+		t.Fatalf("comment body lost the report: %q", got)
+	}
+}
+
 func TestBuildRuleNarrativeFormatsIncludedDependents(t *testing.T) {
 	for _, count := range []int{1, 2, 5, 6, 20} {
 		t.Run(fmt.Sprintf("%d", count), func(t *testing.T) {
@@ -136,6 +147,88 @@ func TestCLIWithoutConfigUsesRuleBasedNarrative(t *testing.T) {
 				}
 				if len(output) == 0 {
 					t.Fatal("CLI output is empty")
+				}
+			})
+		}
+	}
+}
+
+func TestPostCommentUsesMarkdownForEveryFormat(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(t.TempDir(), "terraspin")
+	build := exec.Command("go", "build", "-o", binary, ".")
+	build.Dir = filepath.Join(repoRoot, "cmd", "terraspin")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build CLI: %v\n%s", err, output)
+	}
+	plan := filepath.Join(repoRoot, "testdata", "aws", "sg_open_ssh_world", "plan.json")
+
+	for _, provider := range []string{"github", "gitlab"} {
+		for _, format := range []string{"text", "json", "markdown"} {
+			t.Run(provider+"/"+format, func(t *testing.T) {
+				var comment string
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.Method == http.MethodGet {
+						_, _ = io.WriteString(w, `[]`)
+						return
+					}
+					var payload map[string]string
+					if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+						t.Errorf("decode comment: %v", err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					comment = payload["body"]
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, `{"id":1}`)
+				}))
+				defer server.Close()
+
+				env := append(os.Environ(),
+					"ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "GITHUB_API_URL="+server.URL,
+					"GITHUB_TOKEN=test-token", "GITHUB_REPOSITORY=owner/repo", "GITHUB_REF=refs/pull/42/merge",
+					"GITLAB_TOKEN=test-token", "CI_SERVER_URL="+server.URL, "CI_PROJECT_ID=123", "CI_MERGE_REQUEST_IID=7",
+				)
+				if provider == "gitlab" {
+					env = append(env, "GITHUB_TOKEN=")
+				}
+				cmd := exec.Command(binary, "--no-ai", "--post-comment", "--format", format, plan)
+				cmd.Dir = t.TempDir()
+				cmd.Env = env
+				stdout, err := cmd.Output()
+				if err != nil {
+					t.Fatalf("run CLI: %v", err)
+				}
+				out := string(stdout)
+				switch format {
+				case "text":
+					if !strings.Contains(out, "▄▄") {
+						t.Fatalf("text stdout missing terminal art: %q", out)
+					}
+				case "json":
+					var decoded map[string]any
+					if err := json.Unmarshal(stdout, &decoded); err != nil {
+						t.Fatalf("stdout is not JSON: %v", err)
+					}
+				case "markdown":
+					if !strings.HasPrefix(out, "## 🌀 Terraspin Plan Analysis") {
+						t.Fatalf("markdown stdout has unexpected format: %q", out)
+					}
+				}
+
+				for _, forbidden := range []string{"█", "▀", "▄", "\x1b["} {
+					if strings.Contains(comment, forbidden) {
+						t.Fatalf("comment contains terminal output %q", forbidden)
+					}
+				}
+				if strings.Count(comment, "## 🌀 Terraspin Plan Analysis") != 1 || strings.Count(comment, "**Risk:") != 1 || strings.Contains(comment, "\n### Risk\n") || !strings.Contains(comment, "AWS-SG-001") || !strings.Contains(comment, "Restrict SSH access") {
+					t.Fatalf("comment missing markdown report or duplicates header: %s", comment)
+				}
+				if provider == "github" && (!strings.Contains(comment, "<!-- terraspin -->") || !strings.Contains(comment, "<details>") || !strings.Contains(comment, "</details>")) {
+					t.Fatalf("GitHub comment lost its tag or details: %s", comment)
 				}
 			})
 		}

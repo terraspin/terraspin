@@ -178,7 +178,7 @@ func main() {
 	}
 
 	if postComment {
-		postToCI(score, output, narr)
+		postToCI(score, formatter.FormatMarkdown(ast, score, blast, narr), narr)
 	}
 
 	notifySlack(cfg, score, narr)
@@ -420,7 +420,35 @@ func checkFailOn(tier analyzer.RiskTier, threshold string) int {
 	return 0
 }
 
-func postToCI(score *analyzer.PlanScore, output string, narr *ai.Narrative) {
+func markdownCommentBody(markdown string) string {
+	if !strings.HasPrefix(markdown, "## 🌀 Terraspin Plan Analysis\n\n") {
+		return markdown
+	}
+	_, report, ok := strings.Cut(strings.TrimPrefix(markdown, "## 🌀 Terraspin Plan Analysis\n\n"), "\n\n")
+	if !ok {
+		return markdown
+	}
+	lines := strings.Split(report, "\n")
+	for i, line := range lines {
+		if line != "### Risk" {
+			continue
+		}
+		end := i + 1
+		for end < len(lines) && !strings.HasPrefix(lines[end], "### ") {
+			end++
+		}
+		if end == len(lines) {
+			lines = lines[:i]
+		} else {
+			lines = append(lines[:i], lines[end:]...)
+		}
+		break
+	}
+	return strings.Join(lines, "\n")
+}
+
+func postToCI(score *analyzer.PlanScore, markdown string, narr *ai.Narrative) {
+	output := markdownCommentBody(markdown)
 	gh := integrations.NewGitHubClientFromEnv()
 	if gh.Token != "" && gh.Repo != "" && gh.PRNum != 0 {
 		tag := "<!-- terraspin -->"
