@@ -105,12 +105,67 @@ type RuleMatchResult struct {
 	Address     string `json:"address"`
 }
 
-// UnevaluatedRule identifies a rule whose required plan path is unknown.
+// UnevaluatedRule identifies a rule whose required plan paths are unknown.
 type UnevaluatedRule struct {
-	RuleID  string `json:"rule_id"`
-	Address string `json:"address"`
-	Path    string `json:"path"`
-	Message string `json:"message"`
+	RuleID  string   `json:"rule_id"`
+	Address string   `json:"address"`
+	Paths   []string `json:"paths"`
+}
+
+// UnevaluatedGroup combines unknown paths and rule IDs for one resource.
+type UnevaluatedGroup struct {
+	Address string
+	Paths   []string
+	RuleIDs []string
+}
+
+// GroupUnevaluatedRules combines rule-level results into one resource line.
+func GroupUnevaluatedRules(rules []UnevaluatedRule) []UnevaluatedGroup {
+	type group struct {
+		paths map[string]struct{}
+		ids   map[string]struct{}
+	}
+	byAddress := make(map[string]*group)
+	for _, rule := range rules {
+		current := byAddress[rule.Address]
+		if current == nil {
+			current = &group{paths: make(map[string]struct{}), ids: make(map[string]struct{})}
+			byAddress[rule.Address] = current
+		}
+		current.ids[rule.RuleID] = struct{}{}
+		for _, path := range rule.Paths {
+			current.paths[path] = struct{}{}
+		}
+	}
+	addresses := make([]string, 0, len(byAddress))
+	for address := range byAddress {
+		addresses = append(addresses, address)
+	}
+	sort.Strings(addresses)
+	groups := make([]UnevaluatedGroup, 0, len(addresses))
+	for _, address := range addresses {
+		current := byAddress[address]
+		group := UnevaluatedGroup{Address: address}
+		for path := range current.paths {
+			group.Paths = append(group.Paths, path)
+		}
+		for id := range current.ids {
+			group.RuleIDs = append(group.RuleIDs, id)
+		}
+		sort.Strings(group.Paths)
+		sort.Strings(group.RuleIDs)
+		groups = append(groups, group)
+	}
+	return groups
+}
+
+// String formats a resource-level unevaluated summary without attribute values.
+func (group UnevaluatedGroup) String() string {
+	verb := "are"
+	if len(group.Paths) == 1 {
+		verb = "is"
+	}
+	return fmt.Sprintf("%s: %s %s unknown until apply; not evaluated: %s", group.Address, strings.Join(group.Paths, ", "), verb, strings.Join(group.RuleIDs, ", "))
 }
 
 // DefaultConfig returns a config with LLM defaults.

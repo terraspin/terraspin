@@ -26,7 +26,7 @@ Terraspin evaluates these embedded rules by default. They inspect Terraform plan
 
 ## Known limitations
 
-- Missing and `null` attributes do not match explicit expected values. An unknown required path does not match; when the resource, action, workspace, and other known conditions remain eligible, the rule is reported under `Not evaluated` with its resource address, rule ID, and path. No attribute values are shown.
+- Missing and `null` attributes do not match explicit expected values. An unknown required path does not match; when the resource, action, workspace, and other known conditions remain eligible, the rule is reported under `Not evaluated` using the nearest unknown ancestor path. JSON has one entry per resource/rule pair with unique, sorted `paths`; text, Markdown, and MCP group paths and rule IDs into one line per resource. For list-member (`contains`) checks, a known matching element rules out an unevaluated report even if another element is unknown. No attribute values are shown.
 - Policy JSON is parsed and each `Statement` is evaluated independently; every configured condition must match the same statement. Missing, null, or malformed policy JSON does not match. An unknown policy is reported as not evaluated when the rule could still match. A deleted resource is checked using its `before` value.
 - Policy `Condition` blocks are not evaluated. `s3_policy_allow_conditioned` remains a documented false positive: its wildcard-principal `Allow` is reported even though a condition constrains it. This favors avoiding missed findings over suppressing alerts.
 - `NotAction`, `NotResource`, and `NotPrincipal` are not evaluated. `iam_allow_not_action` is a documented false negative for AWS-IAM-001 because it uses `NotAction` instead of `Action`.

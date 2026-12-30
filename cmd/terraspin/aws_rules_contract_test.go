@@ -38,6 +38,11 @@ func TestAWSExpectedFindings(t *testing.T) {
 		t.Fatalf("plans=%d expected scenarios=%d", len(plans), len(expected))
 	}
 
+	type unevaluated struct {
+		RuleID  string   `json:"rule_id"`
+		Address string   `json:"address"`
+		Paths   []string `json:"paths"`
+	}
 	for _, plan := range plans {
 		scenario := filepath.Base(filepath.Dir(plan))
 		want, ok := expected[scenario]
@@ -55,11 +60,7 @@ func TestAWSExpectedFindings(t *testing.T) {
 				Findings []struct {
 					RuleID string `json:"rule_id"`
 				} `json:"findings"`
-				UnevaluatedRules []struct {
-					RuleID  string `json:"rule_id"`
-					Address string `json:"address"`
-					Path    string `json:"path"`
-				} `json:"unevaluated_rules"`
+				UnevaluatedRules []unevaluated `json:"unevaluated_rules"`
 			}
 			if err := json.Unmarshal(output, &result); err != nil {
 				t.Fatalf("decode output: %v\n%s", err, output)
@@ -73,17 +74,16 @@ func TestAWSExpectedFindings(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("findings=%v, want %v", got, want)
 			}
-			wantUnevaluated := []struct {
-				RuleID  string `json:"rule_id"`
-				Address string `json:"address"`
-				Path    string `json:"path"`
-			}{}
-			if scenario == "s3_policy_unknown_arn" {
-				wantUnevaluated = append(wantUnevaluated, struct {
-					RuleID  string `json:"rule_id"`
-					Address string `json:"address"`
-					Path    string `json:"path"`
-				}{"AWS-S3-002", "aws_s3_bucket_policy.public", "policy"})
+			wantUnevaluated := []unevaluated{}
+			switch scenario {
+			case "s3_policy_unknown_arn":
+				wantUnevaluated = append(wantUnevaluated, unevaluated{"AWS-S3-002", "aws_s3_bucket_policy.public", []string{"policy"}})
+			case "sg_ingress_unknown_cidr":
+				wantUnevaluated = append(wantUnevaluated, unevaluated{"AWS-SG-001", "aws_security_group.unknown_cidr", []string{"ingress[0].cidr_blocks"}})
+			case "sg_no_inline_ingress":
+				for _, ruleID := range []string{"AWS-SG-001", "AWS-SG-002", "AWS-SG-003", "AWS-SG-004"} {
+					wantUnevaluated = append(wantUnevaluated, unevaluated{ruleID, "aws_security_group.no_inline_ingress", []string{"ingress"}})
+				}
 			}
 			if !reflect.DeepEqual(result.UnevaluatedRules, wantUnevaluated) {
 				t.Fatalf("unevaluated_rules=%v, want %v", result.UnevaluatedRules, wantUnevaluated)

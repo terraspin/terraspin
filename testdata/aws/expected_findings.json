@@ -39,6 +39,8 @@
   "sg_ingress_rule_ssh_ipv6": ["AWS-SG-008"],
   "sg_ingress_rule_ssh_world": ["AWS-SG-005"],
   "sg_ingress_rule_udp_22": [],
+  "sg_ingress_unknown_cidr": [],
+  "sg_no_inline_ingress": [],
   "sg_open_range_world": ["AWS-SG-001", "AWS-SG-002"],
   "sg_open_rdp_world": ["AWS-SG-002"],
   "sg_open_ssh_ipv6": ["AWS-SG-004"],

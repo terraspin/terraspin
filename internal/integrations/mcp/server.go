@@ -129,10 +129,10 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 		}
 		b.WriteString("\n")
 	}
-	if len(score.UnevaluatedRules) > 0 {
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
 		b.WriteString("### Not evaluated\n\n")
-		for _, rule := range score.UnevaluatedRules {
-			b.WriteString(fmt.Sprintf("- `%s` [%s] — %s\n", rule.Address, rule.Path, rule.Message))
+		for _, group := range groups {
+			b.WriteString(fmt.Sprintf("- %s\n", group.String()))
 		}
 		b.WriteString("\n")
 	}
@@ -319,10 +319,14 @@ func handleExplainChange(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 			b.WriteString(fmt.Sprintf("\nFix: %s\n", finding.Remediation))
 		}
 	}
+	var unevaluated []config.UnevaluatedRule
 	for _, rule := range score.UnevaluatedRules {
 		if rule.Address == addr {
-			b.WriteString(fmt.Sprintf("\n### Not evaluated\n\n`%s` [%s] — %s\n", rule.Address, rule.Path, rule.Message))
+			unevaluated = append(unevaluated, rule)
 		}
+	}
+	for _, group := range config.GroupUnevaluatedRules(unevaluated) {
+		b.WriteString(fmt.Sprintf("\n### Not evaluated\n\n%s\n", group.String()))
 	}
 
 	if rc.ActionReason != "" {
@@ -428,7 +432,16 @@ func handleGetRiskSummary(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	}
 
 	raw, _ := json.MarshalIndent(summary, "", "  ")
-	return textResult(fmt.Sprintf("```json\n%s\n```", string(raw))), nil
+	var text strings.Builder
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
+		text.WriteString("### Not evaluated\n\n")
+		for _, group := range groups {
+			text.WriteString(group.String() + "\n")
+		}
+		text.WriteString("\n")
+	}
+	text.WriteString(fmt.Sprintf("```json\n%s\n```", string(raw)))
+	return textResult(text.String()), nil
 }
 
 func newSuggestRollbackTool() (mcp.Tool, server.ToolHandlerFunc) {

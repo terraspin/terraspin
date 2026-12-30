@@ -36,10 +36,10 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 		}
 		fmt.Fprintln(&b)
 	}
-	if len(score.UnevaluatedRules) > 0 {
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
 		fmt.Fprintf(&b, "──── Not evaluated ───────────────────────────────────────────\n\n")
-		for _, rule := range score.UnevaluatedRules {
-			fmt.Fprintf(&b, "  %s [%s] — %s\n", rule.Address, rule.Path, rule.Message)
+		for _, group := range groups {
+			fmt.Fprintf(&b, "  %s\n", group.String())
 		}
 		fmt.Fprintln(&b)
 	}
@@ -199,10 +199,10 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", strings.ToUpper(finding.Severity), markdownCell(finding.RuleID), markdownCell(finding.Address), markdownCell(finding.Message), markdownCell(finding.Remediation))
 		}
 	}
-	if len(score.UnevaluatedRules) > 0 {
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
 		fmt.Fprintf(&b, "\n### Not evaluated\n\n")
-		for _, rule := range score.UnevaluatedRules {
-			fmt.Fprintf(&b, "- %s [%s] — %s\n", markdownCell(rule.Address), markdownCell(rule.Path), markdownCell(rule.Message))
+		for _, group := range groups {
+			fmt.Fprintf(&b, "- %s\n", markdownCell(group.String()))
 		}
 	}
 

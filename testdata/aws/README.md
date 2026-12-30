@@ -53,10 +53,12 @@ These fixtures are generated offline from the official HashiCorp AWS provider wi
 | `sg_ingress_rule_ssh_ipv6` | GENERATED | security group ingress rule | 1 | TCP port 22 from `::/0` |
 | `sg_ingress_rule_ssh_world` | GENERATED | security group ingress rule | 1 | TCP port 22 from `0.0.0.0/0` |
 | `sg_ingress_rule_udp_22` | GENERATED | security group ingress rule | 1 | UDP port 22 from `0.0.0.0/0` |
+| `sg_ingress_unknown_cidr` | GENERATED | Elastic IP, security group | 2 | ingress CIDR depends on the new Elastic IP; AWS-SG-001 is not evaluated |
+| `sg_no_inline_ingress` | GENERATED | security group | 1 | provider marks ingress unknown; one grouped not-evaluated line covers AWS-SG-001 through AWS-SG-004 |
 | `sg_open_range_world` | GENERATED | security group | 1 | public TCP ingress on ports `0-65535` |
 | `sg_open_rdp_world` | GENERATED | security group | 1 | public RDP on port 3389 |
 | `sg_open_ssh_ipv6` | GENERATED | security group | 1 | public IPv6 SSH on port 22 |
 | `sg_open_ssh_world` | GENERATED | security group | 1 | public SSH on port 22 |
 | `sg_ssh_internal` | GENERATED | security group | 1 | public port 80 and internal SSH are separate ingress elements |
 
-`Observed behavior` records plan attributes, not an AWS security claim. `rds_defaults` shows the provider values observed when the three security attributes are omitted: only explicit, known plan values can satisfy a built-in rule; `null` does not match `value: false`. `s3_policy_unknown_arn` confirms that AWS-S3-002 is reported as not evaluated rather than guessed when its policy path is unknown. `rds_replace` is derived from `rds_insecure` by changing its resource action to replacement. `s3_destroy` is derived from `s3_public` by changing each resource action to deletion. Derived plans have no Terraform configuration or state.
+`Observed behavior` records plan attributes, not an AWS security claim. `rds_defaults` shows the provider values observed when the three security attributes are omitted: only explicit, known plan values can satisfy a built-in rule; `null` does not match `value: false`. Unknown required paths are reported using their nearest unknown ancestor without guessing attribute values; text output groups paths and rule IDs once per resource, while JSON keeps one entry per resource/rule pair. `s3_policy_unknown_arn` confirms that AWS-S3-002 is reported as not evaluated rather than guessed when its policy path is unknown. `rds_replace` is derived from `rds_insecure` by changing its resource action to replacement. `s3_destroy` is derived from `s3_public` by changing each resource action to deletion. Derived plans have no Terraform configuration or state.

@@ -81,11 +81,10 @@ func EvaluateUnevaluatedRules(cfg *Config, ast *parser.PlanAST) []UnevaluatedRul
 			if !matchesRuleMetadata(rule, rc, ast.Workspace) || matchRule(rule, rc, ast.Workspace) {
 				continue
 			}
-			for _, path := range unknownRulePaths(rule, rc) {
-				results = append(results, UnevaluatedRule{
-					RuleID: rule.ID, Address: rc.Address, Path: path,
-					Message: fmt.Sprintf("%s could not be evaluated: %s is unknown until apply", rule.ID, path),
-				})
+			paths := uniqueStrings(unknownRulePaths(rule, rc))
+			sort.Strings(paths)
+			if len(paths) != 0 {
+				results = append(results, UnevaluatedRule{RuleID: rule.ID, Address: rc.Address, Paths: paths})
 			}
 		}
 	}
@@ -139,7 +138,18 @@ func matchRule(rule Rule, rc parser.ResourceChange, workspace string) bool {
 
 type pathEvaluation struct {
 	values  map[int][]any
-	unknown map[int]bool
+	unknown map[int][]unknownPathValue
+}
+
+type unknownPath struct {
+	index int
+	path  string
+	whole bool
+}
+
+type unknownPathValue struct {
+	path  string
+	whole bool
 }
 
 func unknownRulePaths(rule Rule, resource parser.ResourceChange) []string {
@@ -149,8 +159,12 @@ func unknownRulePaths(rule Rule, resource parser.ResourceChange) []string {
 			return nil
 		}
 		path, err := ParsePath(policy.Path)
-		if err == nil && len(resolveUnknownIndices(path, resource.AfterUnknown)) != 0 {
-			return []string{policy.Path}
+		if err == nil {
+			var paths []string
+			for _, unknown := range resolveUnknownPaths(path, resource.AfterUnknown) {
+				paths = append(paths, unknown.path)
+			}
+			return uniqueStrings(paths)
 		}
 		return nil
 	}
@@ -187,26 +201,24 @@ func unknownRulePaths(rule Rule, resource parser.ResourceChange) []string {
 			return nil
 		}
 		if !matched {
-			paths = append(paths, condition.path)
+			paths = append(paths, unknown...)
 		}
 	}
 	return uniqueStrings(paths)
 }
 
-func attributeCondition(path Path, expected any, contains string, resource parser.ResourceChange) (bool, []int) {
+func attributeCondition(path Path, expected any, contains string, resource parser.ResourceChange) (bool, []string) {
 	values := evaluatePath(path, resource)
 	indices := evaluationIndices(values)
-	var unknown []int
+	var unknown []string
 	for _, index := range indices {
-		matched, isUnknown := attributeAt(values, index, expected, contains)
+		matched, paths := attributeAt(values, index, expected, contains)
 		if matched {
 			return true, nil
 		}
-		if isUnknown {
-			unknown = append(unknown, index)
-		}
+		unknown = append(unknown, paths...)
 	}
-	return false, unknown
+	return false, uniqueStrings(unknown)
 }
 
 func correlatedUnknownPaths(first, second Path, match RuleMatch, resource parser.ResourceChange) []string {
@@ -216,12 +228,12 @@ func correlatedUnknownPaths(first, second Path, match RuleMatch, resource parser
 	for _, index := range indices {
 		firstMatch, firstUnknown := attributeAt(firstValues, index, match.Value, match.Contains)
 		secondMatch, secondUnknown := attributeAt(secondValues, index, match.Value2, match.Contains2)
-		if (firstMatch || firstUnknown) && (secondMatch || secondUnknown) {
-			if firstUnknown && !firstMatch {
-				paths = append(paths, match.AttributePath)
+		if (firstMatch || len(firstUnknown) != 0) && (secondMatch || len(secondUnknown) != 0) {
+			if !firstMatch {
+				paths = append(paths, firstUnknown...)
 			}
-			if secondUnknown && !secondMatch {
-				paths = append(paths, match.AttributePath2)
+			if !secondMatch {
+				paths = append(paths, secondUnknown...)
 			}
 		}
 	}
@@ -251,38 +263,31 @@ func unknownPortRangePaths(match RuleMatch, resource parser.ResourceChange) []st
 	indices := evaluationIndices(from, to, protocol, attribute)
 	var paths []string
 	for _, index := range indices {
-		attributeUnknown := false
+		var attributeUnknown []string
 		if match.AttributePath != "" {
 			matched, unknown := attributeAt(attribute, index, match.Value, match.Contains)
 			attributeUnknown = unknown
-			if !matched && !unknown {
+			if !matched && len(unknown) == 0 {
 				continue
 			}
 		}
 		fromValues, fromUnknown, fromPresent := valuesAt(from, index)
 		toValues, toUnknown, toPresent := valuesAt(to, index)
 		protocolValues, protocolUnknown, protocolPresent := valuesAt(protocol, index)
-		if !fromPresent && !fromUnknown || !toPresent && !toUnknown || !protocolPresent && !protocolUnknown {
+		fromKnown, toKnown, protocolKnown := len(fromUnknown) == 0, len(toUnknown) == 0, len(protocolUnknown) == 0
+		if (!fromPresent && fromKnown) || (!toPresent && toKnown) || (!protocolPresent && protocolKnown) {
 			continue
 		}
-		if fromPresent && !anyPortAtMost(fromValues, *portRange.Port) || toPresent && !anyPortAtLeast(toValues, *portRange.Port) || protocolPresent && !anyAllowedProtocol(protocolValues, portRange.Protocols) {
+		if (fromKnown && fromPresent && !anyPortAtMost(fromValues, *portRange.Port)) || (toKnown && toPresent && !anyPortAtLeast(toValues, *portRange.Port)) || (protocolKnown && protocolPresent && !anyAllowedProtocol(protocolValues, portRange.Protocols)) {
 			continue
 		}
-		if !attributeUnknown && !fromUnknown && !toUnknown && !protocolUnknown {
+		if len(attributeUnknown) == 0 && len(fromUnknown) == 0 && len(toUnknown) == 0 && len(protocolUnknown) == 0 {
 			continue
 		}
-		if attributeUnknown {
-			paths = append(paths, match.AttributePath)
-		}
-		if fromUnknown {
-			paths = append(paths, portRange.From)
-		}
-		if toUnknown {
-			paths = append(paths, portRange.To)
-		}
-		if protocolUnknown {
-			paths = append(paths, portRange.Protocol)
-		}
+		paths = append(paths, attributeUnknown...)
+		paths = append(paths, unknownPathNames(fromUnknown)...)
+		paths = append(paths, unknownPathNames(toUnknown)...)
+		paths = append(paths, unknownPathNames(protocolUnknown)...)
 	}
 	return uniqueStrings(paths)
 }
@@ -321,7 +326,7 @@ func anyAllowedProtocol(values []any, protocols []string) bool {
 }
 
 func evaluatePath(path Path, resource parser.ResourceChange) pathEvaluation {
-	result := pathEvaluation{values: make(map[int][]any), unknown: make(map[int]bool)}
+	result := pathEvaluation{values: make(map[int][]any), unknown: make(map[int][]unknownPathValue)}
 	if resource.Action == parser.ActionDelete {
 		if path.wildcardPrefix != "" {
 			for _, value := range path.ResolveIndexed(resource.Before) {
@@ -332,15 +337,15 @@ func evaluatePath(path Path, resource parser.ResourceChange) pathEvaluation {
 		}
 		return result
 	}
-	for _, value := range resolveUnknownIndices(path, resource.AfterUnknown) {
-		result.unknown[value] = true
+	for _, value := range resolveUnknownPaths(path, resource.AfterUnknown) {
+		result.unknown[value.index] = append(result.unknown[value.index], unknownPathValue{path: value.path, whole: value.whole})
 	}
 	if path.wildcardPrefix != "" {
 		for _, value := range path.ResolveIndexed(resource.After) {
 			result.values[value.Index] = append(result.values[value.Index], value.Value)
 		}
-	} else {
-		result.values[-1] = append(result.values[-1], path.Resolve(resource.After)...)
+	} else if values := path.Resolve(resource.After); len(values) != 0 {
+		result.values[-1] = values
 	}
 	if len(result.values) == 0 && len(result.unknown) == 0 {
 		if path.wildcardPrefix != "" {
@@ -354,17 +359,53 @@ func evaluatePath(path Path, resource parser.ResourceChange) pathEvaluation {
 	return result
 }
 
-func resolveUnknownIndices(path Path, root any) []int {
-	var resolve func(any, int, int) []int
-	resolve = func(node any, segmentIndex, wildcardIndex int) []int {
-		if unknown, ok := node.(bool); ok && unknown {
-			if path.wildcardPrefix != "" {
-				return []int{wildcardIndex}
+func resolveUnknownPaths(path Path, root any) []unknownPath {
+	var collect func(any, string, int, bool) []unknownPath
+	collect = func(node any, prefix string, index int, whole bool) []unknownPath {
+		switch value := node.(type) {
+		case bool:
+			if value && prefix != "" {
+				return []unknownPath{{index: index, path: prefix, whole: whole}}
 			}
-			return []int{-1}
+		case []any:
+			var paths []unknownPath
+			for i, item := range value {
+				paths = append(paths, collect(item, fmt.Sprintf("%s[%d]", prefix, i), index, false)...)
+			}
+			return paths
+		case map[string]any:
+			keys := make([]string, 0, len(value))
+			for key := range value {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			var paths []unknownPath
+			for _, key := range keys {
+				child := key
+				if prefix != "" {
+					child = prefix + "." + key
+				}
+				paths = append(paths, collect(value[key], child, index, true)...)
+			}
+			return paths
+		}
+		return nil
+	}
+	var resolve func(any, int, int, string) []unknownPath
+	resolve = func(node any, segmentIndex, wildcardIndex int, prefix string) []unknownPath {
+		if unknown, ok := node.(bool); ok && unknown {
+			index := -1
+			if path.wildcardPrefix != "" {
+				index = wildcardIndex
+			}
+			return []unknownPath{{index: index, path: prefix, whole: true}}
 		}
 		if segmentIndex >= len(path.segments) {
-			return nil
+			index := -1
+			if path.wildcardPrefix != "" {
+				index = wildcardIndex
+			}
+			return collect(node, prefix, index, false)
 		}
 		object, ok := node.(map[string]any)
 		if !ok {
@@ -375,30 +416,49 @@ func resolveUnknownIndices(path Path, root any) []int {
 		if !ok {
 			return nil
 		}
+		childPath := segment.name
+		if prefix != "" {
+			childPath = prefix + "." + segment.name
+		}
 		if segment.wildcard {
 			if unknown, ok := child.(bool); ok && unknown {
-				return []int{-1}
+				return []unknownPath{{index: -1, path: childPath, whole: true}}
 			}
 			list, ok := child.([]any)
 			if !ok {
 				return nil
 			}
-			var indices []int
+			var paths []unknownPath
 			for index, item := range list {
-				indices = append(indices, resolve(item, segmentIndex+1, index)...)
+				paths = append(paths, resolve(item, segmentIndex+1, index, fmt.Sprintf("%s[%d]", childPath, index))...)
 			}
-			return indices
+			return paths
 		}
 		if segment.hasIndex {
+			if unknown, ok := child.(bool); ok && unknown {
+				return []unknownPath{{index: -1, path: childPath, whole: true}}
+			}
 			list, ok := child.([]any)
 			if !ok || segment.index >= len(list) {
 				return nil
 			}
-			return resolve(list[segment.index], segmentIndex+1, wildcardIndex)
+			return resolve(list[segment.index], segmentIndex+1, wildcardIndex, fmt.Sprintf("%s[%d]", childPath, segment.index))
 		}
-		return resolve(child, segmentIndex+1, wildcardIndex)
+		return resolve(child, segmentIndex+1, wildcardIndex, childPath)
 	}
-	return uniqueInts(resolve(root, 0, -1))
+	paths := resolve(root, 0, -1, "")
+	seen := make(map[string]int, len(paths))
+	unique := make([]unknownPath, 0, len(paths))
+	for _, value := range paths {
+		key := fmt.Sprintf("%d\x00%s", value.index, value.path)
+		if i, ok := seen[key]; ok {
+			unique[i].whole = unique[i].whole || value.whole
+			continue
+		}
+		seen[key] = len(unique)
+		unique = append(unique, value)
+	}
+	return unique
 }
 
 func evaluationIndices(paths ...pathEvaluation) []int {
@@ -422,43 +482,46 @@ func evaluationIndices(paths ...pathEvaluation) []int {
 	return indices
 }
 
-func valuesAt(path pathEvaluation, index int) ([]any, bool, bool) {
-	if path.unknown[index] || path.unknown[-1] {
-		return nil, true, false
+func unknownPathNames(paths []unknownPathValue) []string {
+	names := make([]string, 0, len(paths))
+	for _, path := range paths {
+		names = append(names, path.path)
+	}
+	return uniqueStrings(names)
+}
+
+func valuesAt(path pathEvaluation, index int) ([]any, []unknownPathValue, bool) {
+	unknown := append([]unknownPathValue(nil), path.unknown[index]...)
+	if index != -1 {
+		unknown = append(unknown, path.unknown[-1]...)
 	}
 	values, ok := path.values[index]
 	if !ok && index != -1 {
 		values, ok = path.values[-1]
 	}
-	return values, false, ok && len(values) != 0
+	return values, unknown, ok && len(values) != 0
 }
 
-func attributeAt(path pathEvaluation, index int, expected any, contains string) (bool, bool) {
+func attributeAt(path pathEvaluation, index int, expected any, contains string) (bool, []string) {
 	values, unknown, present := valuesAt(path, index)
-	if unknown {
-		return false, true
+	var paths []string
+	wholeUnknown := false
+	for _, value := range unknown {
+		paths = append(paths, value.path)
+		wholeUnknown = wholeUnknown || value.whole
 	}
-	if !present {
-		return false, false
+	paths = uniqueStrings(paths)
+	if wholeUnknown {
+		return false, paths
 	}
-	for _, value := range values {
-		if attributeValueMatches(value, expected, contains) {
-			return true, false
+	if present {
+		for _, value := range values {
+			if attributeValueMatches(value, expected, contains) {
+				return true, nil
+			}
 		}
 	}
-	return false, false
-}
-
-func uniqueInts(values []int) []int {
-	seen := make(map[int]bool, len(values))
-	unique := make([]int, 0, len(values))
-	for _, value := range values {
-		if !seen[value] {
-			seen[value] = true
-			unique = append(unique, value)
-		}
-	}
-	return unique
+	return false, paths
 }
 
 func uniqueStrings(values []string) []string {

@@ -432,10 +432,26 @@ func TestUnevaluatedRulesAppearInMCPResults(t *testing.T) {
 				t.Fatal(err)
 			}
 			text := result.Content[0].(mcp.TextContent).Text
-			if !strings.Contains(text, "AWS-S3-002") || !strings.Contains(text, "aws_s3_bucket_policy.public") || !strings.Contains(text, "policy") || !strings.Contains(text, "unknown until apply") {
+			wantLine := "aws_s3_bucket_policy.public: policy is unknown until apply; not evaluated: AWS-S3-002"
+			if !strings.Contains(text, wantLine) {
 				t.Fatalf("MCP result missing unevaluated rule: %s", text)
 			}
 		})
+	}
+}
+
+func TestAnalyzePlanGroupsUnevaluatedRules(t *testing.T) {
+	planJSON := `{"format_version":"1.2","resource_changes":[{"address":"aws_security_group.web","mode":"managed","type":"aws_security_group","name":"web","provider_name":"aws","change":{"actions":["create"],"before":null,"after":{"ingress":[{"cidr_blocks":[null],"from_port":22,"to_port":22,"protocol":"tcp"},{"cidr_blocks":[null],"from_port":3389,"to_port":3389,"protocol":"tcp"},{"cidr_blocks":[null],"protocol":"-1"},{"ipv6_cidr_blocks":[null],"from_port":22,"to_port":22,"protocol":"tcp"}]},"after_unknown":{"ingress":[{"cidr_blocks":[true]},{"cidr_blocks":[true]},{"cidr_blocks":[true]},{"ipv6_cidr_blocks":[true]}]}}}]}`
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{"plan_json": planJSON}
+	result, err := handleAnalyzePlan(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := result.Content[0].(mcp.TextContent).Text
+	want := "aws_security_group.web: ingress[0].cidr_blocks[0], ingress[1].cidr_blocks[0], ingress[2].cidr_blocks[0], ingress[3].ipv6_cidr_blocks[0] are unknown until apply; not evaluated: AWS-SG-001, AWS-SG-002, AWS-SG-003, AWS-SG-004"
+	if !strings.Contains(text, want) || strings.Count(text, "not evaluated:") != 1 {
+		t.Fatalf("MCP result not grouped: %s", text)
 	}
 }
 

@@ -40,7 +40,7 @@ Add entries under `rules` in `.terraspin.yml` with an `id`, `severity`, `descrip
 
 ## What if a rule needs a value that is unknown in the plan?
 
-Terraspin does not guess. If the resource type, action, and workspace match, no finding was produced, and no known condition rules out a match, the rule appears under `Not evaluated` with its resource address, rule ID, and unknown path. Text and Markdown omit that section when empty; JSON always includes `unevaluated_rules`. Attribute values are not included. See [CLI Reference](cli.md).
+Terraspin does not guess. If the resource type, action, and workspace match, no finding was produced, and no known condition rules out a match, the rule appears under `Not evaluated` using the nearest unknown ancestor path. JSON has one entry per resource/rule pair with unique, sorted `paths`; text, Markdown, and MCP group the paths and rule IDs into one line per resource. For `contains` list checks, a known matching element rules out a report even if another element is unknown. Text and Markdown omit the section when empty, and no attribute values are included. See [CLI Reference](cli.md).
 
 ## Does Terraspin report false positives?
 
