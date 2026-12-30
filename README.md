@@ -7,7 +7,7 @@ Terraspin analyzes `terraform show -json` output and reports a risk score, blast
 [![License](https://img.shields.io/github/license/terraspin/terraspin)](LICENSE)
 [![Go version](https://img.shields.io/github/go-mod/go-version/terraspin/terraspin)](go.mod)
 
-![Terraspin analyzing a plan with a public SSH rule](docs/assets/demo.webp)
+![Terraspin terminal demo showing the public SSH risk score, AWS-SG-001 finding, and suggested fix](docs/assets/demo.webp)
 
 - **Reads plans, not code** — the only input is `terraform show -json` output.
 - **Reports what matters** — a 0–100 risk score per change, blast radius, and 19 built-in AWS rules.
@@ -42,7 +42,7 @@ terraspin --no-ai testdata/aws/sg_open_ssh_world/plan.json
 - Blast radius uses expression references from the Terraform root module. It excludes `module.*`, data-source, and `depends_on` relationships.
 - LLM calls use `llm.timeout` per attempt and retry network, timeout, HTTP 429, and 5xx failures. With default settings, the worst-case wait is about 110 seconds; successful requests stop sooner.
 - Custom rules support literal list indexes and one `[*]` wildcard, but not regular-expression matching.
-- Built-in AWS rules inspect plan values only; missing, `null`, and unknown values do not match an explicit expected value.
+- Built-in AWS rules inspect plan values only; missing and `null` values do not match explicit expectations, while unknown required paths can be reported as not evaluated.
 
 Terraspin includes built-in AWS rules for security groups, S3, IAM, RDS, EBS, KMS, and EKS. They are active by default and can be disabled per rule in configuration. See [Built-in AWS rules](docs/aws-rules.md) for checks, remediations, and limits.
 

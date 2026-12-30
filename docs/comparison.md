@@ -1,8 +1,8 @@
 # Terraspin compared with other Terraform security tools
 
-This page compares Terraspin v0.3.0 with Checkov, Trivy, tfsec, and OPA/Conftest. Each claim about another tool cites official documentation or repository metadata reviewed on 2026-12-05; sources are listed below the table. Cells marked "not covered" mean the sources reviewed on that date do not document the feature; they do not prove the feature is absent.
+This page compares Terraspin v0.4.0 with Checkov, Trivy, tfsec, and OPA/Conftest. Each claim about another tool cites official documentation or repository metadata reviewed on 2026-12-05; sources are listed below the table. Cells marked "not covered" mean the sources reviewed on that date do not document the feature; they do not prove the feature is absent.
 
-| | Terraspin v0.3.0 | Checkov | Trivy | tfsec | OPA/Conftest |
+| | Terraspin v0.4.0 | Checkov | Trivy | tfsec | OPA/Conftest |
 | --- | --- | --- | --- | --- | --- |
 | Input | A `terraform show -json` plan document, from a file or stdin | Terraform source and Terraform plan JSON (`checkov -f tfplan.json`), plus CloudFormation, Kubernetes, Helm, ARM templates, Serverless, and AWS CDK | IaC directories (Terraform HCL, Dockerfile, Kubernetes, CloudFormation, and more), Terraform plan snapshots (`trivy config tfplan`), and Terraform plan JSON (`trivy config tfplan.json`) | Terraform source, analyzed statically | Any structured configuration data you write Rego tests against; Conftest parses HCL and other formats |
 | Built-in Terraform security policies | 19 AWS rules: security groups, S3, IAM, RDS, EBS, KMS, EKS | Built-in policies across many clouds; the homepage reports hundreds of supported resource types | Built-in checks for Terraform, Docker, Kubernetes, CloudFormation, and more | Hundreds of built-in rules across AWS, Azure, GCP, and more providers | None built in; the policies are the Rego you write |

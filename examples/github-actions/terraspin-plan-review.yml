@@ -32,7 +32,7 @@ jobs:
 
       - name: Download and verify Terraspin
         env:
-          TERRASPIN_VERSION: v0.3.0
+          TERRASPIN_VERSION: v0.4.0
         run: |
           asset="terraspin_${TERRASPIN_VERSION#v}_linux_amd64.tar.gz"
           base="https://github.com/terraspin/terraspin/releases/download/${TERRASPIN_VERSION}"

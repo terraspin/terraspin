@@ -1,6 +1,6 @@
 # FAQ
 
-Short answers to common questions about Terraspin v0.3.0. Details and limits live in the linked documents.
+Short answers to common questions about Terraspin v0.4.0. Details and limits live in the linked documents.
 
 ## Can Terraspin risk-score a Terraform plan?
 

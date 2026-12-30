@@ -140,7 +140,7 @@ If a rule matches, the resource's risk tier escalates to the rule's severity; it
 
 `principals` accepts only `"*"` (the statement's `Principal` is exactly `"*"`) and `"AWS:*"` (the statement's `Principal.AWS` contains exactly `"*"`). `Statement` can be an object or list; `Action`, `Resource`, and `Principal.AWS` can be a string or list. `action: "*"` matches an action value of `"*"` or `"*:*"`; `resource: "*"` matches only `"*"`. Other configured action/resource values match exactly.
 
-Policy `Condition` blocks do not suppress a match. `NotAction`, `NotResource`, and `NotPrincipal` are not considered. Missing, null, unknown, empty, or malformed policy values do not match. For a deleted resource the rule reads the `before` value.
+Policy `Condition` blocks do not suppress a match. `NotAction`, `NotResource`, and `NotPrincipal` are not considered. Missing, null, empty, or malformed policy values do not match; unknown policy values are reported under `Not evaluated` when the known conditions still allow a match. For a deleted resource the rule reads the `before` value.
 
 ```yaml
 match:
