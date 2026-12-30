@@ -36,10 +36,11 @@ type ResourceRiskScore struct {
 
 // PlanScore is the full scoring result for a plan.
 type PlanScore struct {
-	Overall        RiskScore           `json:"overall"`
-	ResourceScores []ResourceRiskScore `json:"resource_scores"`
-	Counts         map[RiskTier]int    `json:"counts"`
-	Findings       []Finding           `json:"findings"`
+	Overall          RiskScore                `json:"overall"`
+	ResourceScores   []ResourceRiskScore      `json:"resource_scores"`
+	Counts           map[RiskTier]int         `json:"counts"`
+	Findings         []Finding                `json:"findings"`
+	UnevaluatedRules []config.UnevaluatedRule `json:"unevaluated_rules"`
 }
 
 // Finding identifies the policy rule that matched a resource change.
@@ -208,10 +209,11 @@ func ScorePlan(ast *parser.PlanAST) *PlanScore {
 		}
 	}
 	return &PlanScore{
-		Overall:        RiskScore{Score: topScore, Tier: tierFromScore(topScore)},
-		ResourceScores: scores,
-		Counts:         counts,
-		Findings:       []Finding{},
+		Overall:          RiskScore{Score: topScore, Tier: tierFromScore(topScore)},
+		ResourceScores:   scores,
+		Counts:           counts,
+		Findings:         []Finding{},
+		UnevaluatedRules: []config.UnevaluatedRule{},
 	}
 }
 

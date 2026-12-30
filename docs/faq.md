@@ -38,6 +38,10 @@ An LLM narrative is optional and off by default: no request is made without an `
 
 Add entries under `rules` in `.terraspin.yml` with an `id`, `severity`, `description`, and `match` conditions (resource type glob, attribute paths with one `[*]` wildcard or literal list indexes, substring or list-member matches, policy statements, change action, or workspace pattern). A match escalates the resource to the rule's severity and never downgrades. Regular-expression paths are not supported. See [Configuration](configuration.md).
 
+## What if a rule needs a value that is unknown in the plan?
+
+Terraspin does not guess. If the resource type, action, and workspace match, no finding was produced, and no known condition rules out a match, the rule appears under `Not evaluated` using the nearest unknown ancestor path. JSON has one entry per resource/rule pair with unique, sorted `paths`; text, Markdown, and MCP group the paths and rule IDs into one line per resource. For `contains` list checks, a known matching element rules out a report even if another element is unknown. Text and Markdown omit the section when empty, and no attribute values are included. See [CLI Reference](cli.md).
+
 ## Does Terraspin report false positives?
 
 Yes, and the known cases are documented in [Built-in AWS rules](aws-rules.md). Policy checks match conditions within one statement, but do not evaluate `Condition`; a wildcard-principal `Allow` can still trigger AWS-S3-002 even when a condition restricts it. Disable rules your organization accepts by ID with `disable_rules`.
@@ -48,4 +52,4 @@ Values Terraform marks sensitive are redacted before LLM calls and in `diff` out
 
 ## What does Terraspin not check?
 
-The built-in rules inspect plan values only; they do not query AWS and do not read Terraform source. Missing, `null`, and unknown values never match a rule that expects an explicit value. Blast radius is an aid to review, not a complete dependency graph. See [Built-in AWS rules](aws-rules.md), the README limitations, and the [Security Model](security.md).
+The built-in rules inspect plan values only; they do not query AWS and do not read Terraform source. Missing and `null` values do not match rules that expect an explicit value; unknown required paths are reported as not evaluated when known conditions still permit a match. Blast radius is an aid to review, not a complete dependency graph. See [Built-in AWS rules](aws-rules.md), the README limitations, and the [Security Model](security.md).

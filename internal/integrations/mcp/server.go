@@ -59,6 +59,7 @@ func planFromArgs(args map[string]any) (*parser.PlanAST, *analyzer.PlanScore, ma
 	if cfgErr == nil && cfg != nil {
 		ruleMatches := config.EvaluateRules(cfg, ast)
 		analyzer.ApplyCustomRules(score, ruleMatches)
+		score.UnevaluatedRules = config.EvaluateUnevaluatedRules(cfg, ast)
 	}
 
 	refs := analyzer.ParseDependencyRefs([]byte(planJSON))
@@ -128,6 +129,13 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 		}
 		b.WriteString("\n")
 	}
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
+		b.WriteString("### Not evaluated\n\n")
+		for _, group := range groups {
+			b.WriteString(fmt.Sprintf("- %s\n", group.String()))
+		}
+		b.WriteString("\n")
+	}
 
 	b.WriteString("### Critical & High Risk Changes\n\n")
 	for _, rs := range score.ResourceScores {
@@ -180,6 +188,7 @@ func handleAnalyzePlan(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 		"resource_changes_count": len(ast.Changes),
 		"resources":              entries,
 		"findings":               score.Findings,
+		"unevaluated_rules":      score.UnevaluatedRules,
 	})
 
 	b.WriteString(fmt.Sprintf("\n```json\n%s\n```\n", string(summaryJSON)))
@@ -310,6 +319,15 @@ func handleExplainChange(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 			b.WriteString(fmt.Sprintf("\nFix: %s\n", finding.Remediation))
 		}
 	}
+	var unevaluated []config.UnevaluatedRule
+	for _, rule := range score.UnevaluatedRules {
+		if rule.Address == addr {
+			unevaluated = append(unevaluated, rule)
+		}
+	}
+	for _, group := range config.GroupUnevaluatedRules(unevaluated) {
+		b.WriteString(fmt.Sprintf("\n### Not evaluated\n\n%s\n", group.String()))
+	}
 
 	if rc.ActionReason != "" {
 		b.WriteString(fmt.Sprintf("**Reason:** %s\n", rc.ActionReason))
@@ -375,11 +393,12 @@ func handleGetRiskSummary(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	}
 
 	summary := struct {
-		OverallRisk  string             `json:"overall_risk"`
-		OverallScore float64            `json:"overall_score"`
-		TierCounts   map[string]int     `json:"tier_counts"`
-		Findings     []analyzer.Finding `json:"findings"`
-		Resources    []struct {
+		OverallRisk      string                   `json:"overall_risk"`
+		OverallScore     float64                  `json:"overall_score"`
+		TierCounts       map[string]int           `json:"tier_counts"`
+		Findings         []analyzer.Finding       `json:"findings"`
+		UnevaluatedRules []config.UnevaluatedRule `json:"unevaluated_rules"`
+		Resources        []struct {
 			Address   string  `json:"address"`
 			Action    string  `json:"action"`
 			RiskTier  string  `json:"risk_tier"`
@@ -394,7 +413,8 @@ func handleGetRiskSummary(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 			"medium":   score.Counts[analyzer.TierMedium],
 			"low":      score.Counts[analyzer.TierLow],
 		},
-		Findings: score.Findings,
+		Findings:         score.Findings,
+		UnevaluatedRules: score.UnevaluatedRules,
 	}
 
 	for _, rs := range score.ResourceScores {
@@ -412,7 +432,16 @@ func handleGetRiskSummary(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	}
 
 	raw, _ := json.MarshalIndent(summary, "", "  ")
-	return textResult(fmt.Sprintf("```json\n%s\n```", string(raw))), nil
+	var text strings.Builder
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
+		text.WriteString("### Not evaluated\n\n")
+		for _, group := range groups {
+			text.WriteString(group.String() + "\n")
+		}
+		text.WriteString("\n")
+	}
+	text.WriteString(fmt.Sprintf("```json\n%s\n```", string(raw)))
+	return textResult(text.String()), nil
 }
 
 func newSuggestRollbackTool() (mcp.Tool, server.ToolHandlerFunc) {

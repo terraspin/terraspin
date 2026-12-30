@@ -86,6 +86,17 @@ func TestParsePlan(t *testing.T) {
 	}
 }
 
+func TestParsePlanAfterUnknown(t *testing.T) {
+	input := `{"format_version":"1.2","resource_changes":[{"address":"aws_s3_bucket_policy.public","mode":"managed","type":"aws_s3_bucket_policy","name":"public","provider_name":"aws","change":{"actions":["create"],"before":null,"after":{},"after_unknown":{"policy":true}}}]}`
+	ast, err := ParsePlan([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ast.Changes[0].AfterUnknown["policy"]; got != true {
+		t.Fatalf("after_unknown policy = %v, want true", got)
+	}
+}
+
 func TestParsePlan_InvalidJSON(t *testing.T) {
 	_, err := ParsePlan([]byte("not json"))
 	if err == nil {

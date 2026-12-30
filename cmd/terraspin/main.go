@@ -125,6 +125,7 @@ func main() {
 
 	ruleMatches := config.EvaluateRules(cfg, ast)
 	analyzer.ApplyCustomRules(score, ruleMatches)
+	score.UnevaluatedRules = config.EvaluateUnevaluatedRules(cfg, ast)
 
 	refs := analyzer.ParseDependencyRefs(data)
 	blast := analyzer.AnalyzeBlastRadius(ast.Changes, refs)

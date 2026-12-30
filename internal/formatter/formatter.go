@@ -7,6 +7,7 @@ import (
 
 	"github.com/terraspin/terraspin/internal/ai"
 	"github.com/terraspin/terraspin/internal/analyzer"
+	"github.com/terraspin/terraspin/internal/config"
 	"github.com/terraspin/terraspin/internal/parser"
 )
 
@@ -32,6 +33,13 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 			if finding.Remediation != "" {
 				fmt.Fprintf(&b, "  Fix: %s\n", finding.Remediation)
 			}
+		}
+		fmt.Fprintln(&b)
+	}
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
+		fmt.Fprintf(&b, "──── Not evaluated ───────────────────────────────────────────\n\n")
+		for _, group := range groups {
+			fmt.Fprintf(&b, "  %s\n", group.String())
 		}
 		fmt.Fprintln(&b)
 	}
@@ -138,12 +146,17 @@ func FormatJSON(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 	if findings == nil {
 		findings = []analyzer.Finding{}
 	}
+	unevaluatedRules := score.UnevaluatedRules
+	if unevaluatedRules == nil {
+		unevaluatedRules = []config.UnevaluatedRule{}
+	}
 	out := struct {
 		TerraformVersion string                           `json:"terraform_version"`
 		ResourceCounts   map[string]int                   `json:"resource_counts"`
 		OverallRisk      analyzer.RiskScore               `json:"overall_risk"`
 		ResourceRisks    []analyzer.ResourceRiskScore     `json:"resource_risks"`
 		Findings         []analyzer.Finding               `json:"findings"`
+		UnevaluatedRules []config.UnevaluatedRule         `json:"unevaluated_rules"`
 		BlastRadii       map[string]*analyzer.BlastRadius `json:"blast_radii,omitempty"`
 		Narrative        *ai.Narrative                    `json:"narrative,omitempty"`
 	}{
@@ -152,6 +165,7 @@ func FormatJSON(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 		OverallRisk:      score.Overall,
 		ResourceRisks:    score.ResourceScores,
 		Findings:         findings,
+		UnevaluatedRules: unevaluatedRules,
 		BlastRadii:       blast,
 		Narrative:        narr,
 	}
@@ -183,6 +197,12 @@ func FormatMarkdown(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[st
 		fmt.Fprintf(&b, "\n### Policy Findings\n\n| Severity | Rule | Resource | Message | Fix |\n|----------|------|----------|---------|-----|\n")
 		for _, finding := range score.Findings {
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", strings.ToUpper(finding.Severity), markdownCell(finding.RuleID), markdownCell(finding.Address), markdownCell(finding.Message), markdownCell(finding.Remediation))
+		}
+	}
+	if groups := config.GroupUnevaluatedRules(score.UnevaluatedRules); len(groups) > 0 {
+		fmt.Fprintf(&b, "\n### Not evaluated\n\n")
+		for _, group := range groups {
+			fmt.Fprintf(&b, "- %s\n", markdownCell(group.String()))
 		}
 	}
 

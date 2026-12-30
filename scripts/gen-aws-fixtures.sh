@@ -30,10 +30,13 @@ generated_scenarios=(
   s3_policy_aws_wildcard
   s3_policy_deny_tls
   s3_policy_restricted
+  s3_policy_unknown_arn
   s3_private
   s3_public
   sg_all_traffic_world
   sg_clean
+  sg_ingress_unknown_cidr
+  sg_no_inline_ingress
   sg_open_rdp_world
   sg_open_ssh_ipv6
   sg_ingress_rule_all_world

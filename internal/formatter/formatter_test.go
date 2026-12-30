@@ -7,6 +7,7 @@ import (
 
 	"github.com/terraspin/terraspin/internal/ai"
 	"github.com/terraspin/terraspin/internal/analyzer"
+	"github.com/terraspin/terraspin/internal/config"
 	"github.com/terraspin/terraspin/internal/parser"
 )
 
@@ -222,6 +223,60 @@ func TestFormatText_showsHeaderAndRisk(t *testing.T) {
 	}
 	if !strings.Contains(output, "1 to create") || !strings.Contains(output, "1 to delete") {
 		t.Error("missing resource action counts")
+	}
+}
+
+func TestFormattersGroupUnevaluatedRulesByResource(t *testing.T) {
+	ast := &parser.PlanAST{TerraformVersion: "1.16.6"}
+	score := &analyzer.PlanScore{UnevaluatedRules: []config.UnevaluatedRule{
+		{RuleID: "AWS-S3-002", Address: "aws_s3_bucket_policy.public", Paths: []string{"policy"}},
+		{RuleID: "AWS-S3-001", Address: "aws_s3_bucket_policy.public", Paths: []string{"policy", "region"}},
+	}}
+	wantLine := "aws_s3_bucket_policy.public: policy, region are unknown until apply; not evaluated: AWS-S3-001, AWS-S3-002"
+
+	text := FormatText(ast, score, nil, nil, false)
+	if !strings.Contains(text, "Not evaluated") || !strings.Contains(text, wantLine) || strings.Count(text, "not evaluated:") != 1 {
+		t.Fatalf("text output missing grouped unevaluated rules: %s", text)
+	}
+	markdown := FormatMarkdown(ast, score, nil, nil)
+	if !strings.Contains(markdown, "### Not evaluated") || !strings.Contains(markdown, wantLine) || strings.Count(markdown, "not evaluated:") != 1 {
+		t.Fatalf("markdown output missing grouped unevaluated rules: %s", markdown)
+	}
+
+	jsonOutput, err := FormatJSON(ast, score, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		UnevaluatedRules []config.UnevaluatedRule `json:"unevaluated_rules"`
+	}
+	if err := json.Unmarshal([]byte(jsonOutput), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.UnevaluatedRules) != 2 || parsed.UnevaluatedRules[0].RuleID != "AWS-S3-002" || len(parsed.UnevaluatedRules[0].Paths) != 1 || parsed.UnevaluatedRules[0].Paths[0] != "policy" || parsed.UnevaluatedRules[1].Paths[0] != "policy" || parsed.UnevaluatedRules[1].Paths[1] != "region" {
+		t.Fatalf("JSON unevaluated_rules = %#v", parsed.UnevaluatedRules)
+	}
+}
+
+func TestFormattersOmitEmptyUnevaluatedSectionAndKeepJSONArray(t *testing.T) {
+	ast := &parser.PlanAST{}
+	score := &analyzer.PlanScore{}
+	if text := FormatText(ast, score, nil, nil, false); strings.Contains(text, "Not evaluated") {
+		t.Fatalf("text shows empty unevaluated section: %s", text)
+	}
+	if markdown := FormatMarkdown(ast, score, nil, nil); strings.Contains(markdown, "Not evaluated") {
+		t.Fatalf("markdown shows empty unevaluated section: %s", markdown)
+	}
+	jsonOutput, err := FormatJSON(ast, score, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(jsonOutput), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(parsed["unevaluated_rules"]); got != "[]" {
+		t.Fatalf("unevaluated_rules = %s, want []", got)
 	}
 }
 
