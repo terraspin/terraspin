@@ -20,10 +20,10 @@ import (
 )
 
 // NewServer creates a new MCPServer with all Terraspin tools registered.
-func NewServer() *server.MCPServer {
+func NewServer(version string) *server.MCPServer {
 	s := server.NewMCPServer(
 		"terraspin",
-		"0.3.0",
+		version,
 		server.WithInstructions(`Terraspin MCP server — Terraform plan intelligence.
 
 Tools accept a raw terraform plan JSON (output of 'terraform show -json plan.tfplan')

@@ -32,7 +32,7 @@ Flags:
 	}
 	_ = fs.Parse(args)
 
-	s := mcp.NewServer()
+	s := mcp.NewServer(version)
 
 	switch transport {
 	case "stdio":
