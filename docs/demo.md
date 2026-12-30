@@ -11,13 +11,13 @@ The following is the complete output captured from that command:
 ```text
 
 === sg_open_ssh_world ===
-
-            .-.               CRITICAL  85/100   Fell over.
-            |  '-._           █████████████████████████████████████░░░░░░░
-      ______|      '-._
-     |______|       _.-'      1 create
-            |  _.-'           1 policy finding
-  ----------'-'---------
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  85/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     █████████████████████████████████████░░░░░░░
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     1 create
+      ▀▀▀██████▀▀▀  ▄██▀      1 policy finding
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
   create   aws_security_group.open_ssh_world                       critical 85
            critical SSH is open to the internet.
@@ -27,13 +27,12 @@ The following is the complete output captured from that command:
   next: fix the finding above and plan again
 
 === rds_insecure ===
-                 //
-       _        //            HIGH  60/100   Wobbling hard.
-      / ''--.._//             ██████████████████████████░░░░░░░░░░░░░░░░░░
-     /         ''--._
-     '-._        _.-'         1 create
-  ( (    \  _.-'   ) )        3 policy findings
-  --------\/----------
+        ▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀    ▀▀▀██▄         HIGH  60/100   Spinning fast.
+    ██▀  ▄██▀▀▀███▄ ▀█▄       ██████████████████████████░░░░░░░░░░░░░░░░░░
+    ██   ██▄▄▄▄  ███ ██
+    ▀██▄  ▀▀▀▀  ▄██▀ █▀       1 create
+      ▀▀▀███████▀▀  ▀         3 policy findings
 
   create   aws_db_instance.insecure                                    high 60
            high     An RDS instance is publicly accessible.
@@ -50,13 +49,12 @@ The following is the complete output captured from that command:
   next: fix the 3 findings above and plan again
 
 === eks_public_endpoint ===
-                 //
-       _        //            HIGH  60/100   Wobbling hard.
-      / ''--.._//             ██████████████████████████░░░░░░░░░░░░░░░░░░
-     /         ''--._
-     '-._        _.-'         1 create
-  ( (    \  _.-'   ) )        1 policy finding
-  --------\/----------
+        ▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀    ▀▀▀██▄         HIGH  60/100   Spinning fast.
+    ██▀  ▄██▀▀▀███▄ ▀█▄       ██████████████████████████░░░░░░░░░░░░░░░░░░
+    ██   ██▄▄▄▄  ███ ██
+    ▀██▄  ▀▀▀▀  ▄██▀ █▀       1 create
+      ▀▀▀███████▀▀  ▀         1 policy finding
 
   create   aws_eks_cluster.public_endpoint                             high 60
            high     An EKS public endpoint allows internet access.
@@ -67,13 +65,12 @@ The following is the complete output captured from that command:
   next: fix the finding above and plan again
 
 === sg_clean ===
-           ||
-           ||                 LOW  25/100   Spinning steady.
-    .------''------.          ███████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-    '-._        _.-'
-        '-.  .-'              1 create
-           \/                 No dependents, no findings.
-  ------------------
+
+                              LOW  25/100   Spinning slowly.
+      ▄   ▄██████▄            ███████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+      █  ▀██▄▄  ███
+      ▀█▄▄    ▄▄██▀           1 create
+         ▀▀▀▀▀▀▀▀             No dependents, no findings.
 
   1 low-risk change hidden, use -v to show
 

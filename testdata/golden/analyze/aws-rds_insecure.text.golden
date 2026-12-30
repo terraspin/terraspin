@@ -1,10 +1,9 @@
-                 //
-       _        //            HIGH  60/100   Wobbling hard.
-      / ''--.._//             ██████████████████████████░░░░░░░░░░░░░░░░░░
-     /         ''--._
-     '-._        _.-'         1 create
-  ( (    \  _.-'   ) )        3 policy findings
-  --------\/----------
+        ▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀    ▀▀▀██▄         HIGH  60/100   Spinning fast.
+    ██▀  ▄██▀▀▀███▄ ▀█▄       ██████████████████████████░░░░░░░░░░░░░░░░░░
+    ██   ██▄▄▄▄  ███ ██
+    ▀██▄  ▀▀▀▀  ▄██▀ █▀       1 create
+      ▀▀▀███████▀▀  ▀         3 policy findings
 
   create   aws_db_instance.insecure                                    high 60
            high     An RDS instance is publicly accessible.

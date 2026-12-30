@@ -1,10 +1,9 @@
-           ||
-           ||                 LOW  25/100   Spinning steady.
-    .------''------.          ███████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-    '-._        _.-'
-        '-.  .-'              1 create
-           \/                 4 rules not evaluated
-  ------------------
+
+                              LOW  25/100   Spinning slowly.
+      ▄   ▄██████▄            ███████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+      █  ▀██▄▄  ███
+      ▀█▄▄    ▄▄██▀           1 create
+         ▀▀▀▀▀▀▀▀             4 rules not evaluated
 
   1 low-risk change hidden, use -v to show
 

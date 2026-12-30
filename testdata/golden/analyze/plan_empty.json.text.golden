@@ -1,9 +1,8 @@
-           ||
-           ||                 LOW  0/100   Spinning steady.
-    .------''------.          ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-    '-._        _.-'
-        '-.  .-'              No changes
-           \/                 No dependents, no findings.
-  ------------------
+
+                              LOW  0/100   Spinning slowly.
+      ▄   ▄██████▄            ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+      █  ▀██▄▄  ███
+      ▀█▄▄    ▄▄██▀           No changes
+         ▀▀▀▀▀▀▀▀             No dependents, no findings.
 
   next: nothing to apply

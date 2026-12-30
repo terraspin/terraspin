@@ -3,6 +3,7 @@ package formatter
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -151,12 +152,13 @@ func TestFormatTextCriticalFanoutExactLayout(t *testing.T) {
 	blast["aws_db_instance.alpha"] = &analyzer.BlastRadius{DirectDeps: []analyzer.DependentResource{{Address: "aws_lambda_function.alpha_dependent", Type: "aws_lambda_function"}}}
 	blast["aws_db_instance.beta"] = &analyzer.BlastRadius{DirectDeps: []analyzer.DependentResource{{Address: "aws_lambda_function.beta_dependent", Type: "aws_lambda_function"}}}
 
-	want := "\n            .-.               CRITICAL  100/100   Fell over.\n" +
-		"            |  '-._           ████████████████████████████████████████████\n" +
-		"      ______|      '-._\n" +
-		"     |______|       _.-'      3 delete   11 update\n" +
-		"            |  _.-'           11 dependents affected\n" +
-		"  ----------'-'---------\n\n" +
+	want := "        ▄▄▄▄▄▄▄▄▄▄▄▄\n" +
+		"     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  100/100   Out of control.\n" +
+		"   ▄██▀  ▄██▀▀▀███▄  ▀███     ████████████████████████████████████████████\n" +
+		"   ███  ▀██▄▄▄▄  ███   ██\n" +
+		"    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     3 delete   11 update\n" +
+		"      ▀▀▀██████▀▀▀  ▄██▀      11 dependents affected\n" +
+		"        ▄▄▄▄▄▄▄▄▄█▀▀▀\n\n" +
 		"  delete   aws_db_instance.primary                                critical 100\n" +
 		"           affects  aws_lambda_function: direct0, direct1, direct2, direct3,\n" +
 		"                    direct4, direct5\n" +
@@ -412,40 +414,42 @@ func TestFormattersShowPolicyFindings(t *testing.T) {
 	}
 }
 
+func TestTierArtExact(t *testing.T) {
+	cases := []struct {
+		tier analyzer.RiskTier
+		want []string
+	}{
+		{analyzer.TierLow, []string{"", "", "      ▄   ▄██████▄", "      █  ▀██▄▄  ███", "      ▀█▄▄    ▄▄██▀", "         ▀▀▀▀▀▀▀▀"}},
+		{analyzer.TierMedium, []string{"", "       ▄▄▀▀", "     ▄█  ▄██▀▀▀███▄", "     █▄  ██▄▄▄▄  ███", "     ▀█▄▄ ▀▀▀▀  ▄██▀", "       ▀▀██████▀▀▀"}},
+		{analyzer.TierHigh, []string{"        ▄▄▄▄▄▄▄▄▄▄", "     ▄██▀▀▀    ▀▀▀██▄", "    ██▀  ▄██▀▀▀███▄ ▀█▄", "    ██   ██▄▄▄▄  ███ ██", "    ▀██▄  ▀▀▀▀  ▄██▀ █▀", "      ▀▀▀███████▀▀  ▀"}},
+		{analyzer.TierCritical, []string{"        ▄▄▄▄▄▄▄▄▄▄▄▄", "     ▄██▀▀▀      ▀▀▀██▄▄", "   ▄██▀  ▄██▀▀▀███▄  ▀███", "   ███  ▀██▄▄▄▄  ███   ██", "    ▀██▄  ▀▀▀▀  ▄██▀  ▄██", "      ▀▀▀██████▀▀▀  ▄██▀", "        ▄▄▄▄▄▄▄▄▄█▀▀▀"}},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.tier), func(t *testing.T) {
+			if got := tierArt(tc.tier); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("tierArt(%s) = %#v, want %#v", tc.tier, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestFormatTextTierHeaderBarAndScorePrecision(t *testing.T) {
 	cases := []struct {
 		tier  analyzer.RiskTier
 		score float64
 		mood  string
 	}{
-		{analyzer.TierLow, 25, "Spinning steady."},
-		{analyzer.TierMedium, 45, "Wobbling."},
-		{analyzer.TierHigh, 84.6, "Wobbling hard."},
-		{analyzer.TierCritical, 100, "Fell over."},
+		{analyzer.TierLow, 25, "Spinning slowly."},
+		{analyzer.TierMedium, 45, "Picking up speed."},
+		{analyzer.TierHigh, 84.6, "Spinning fast."},
+		{analyzer.TierCritical, 100, "Out of control."},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.tier), func(t *testing.T) {
 			out := FormatText(&parser.PlanAST{}, &analyzer.PlanScore{Overall: analyzer.RiskScore{Tier: tc.tier, Score: tc.score}}, nil, nil, false, false)
 			lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-			if len(lines) < 7 {
-				t.Fatalf("illustration has %d lines, want 7: %s", len(lines), out)
-			}
-			var bar string
-			foundHeader := false
-			for _, line := range lines[:7] {
-				if strings.Contains(line, tc.mood) {
-					foundHeader = true
-					if got := len([]rune(line[:strings.Index(line, strings.ToUpper(string(tc.tier)))])); got != 30 {
-						t.Errorf("header begins at rune %d, want 30", got)
-					}
-				}
-				if strings.ContainsRune(line, '█') {
-					bar = line[strings.IndexRune(line, '█'):]
-					bar = strings.TrimSpace(bar)
-				}
-			}
-			if !foundHeader {
-				t.Fatalf("missing tier mood %q: %s", tc.mood, out)
+			if len(lines) < len(tierArt(tc.tier)) {
+				t.Fatalf("illustration has %d lines, want %d: %s", len(lines), len(tierArt(tc.tier)), out)
 			}
 			right := func(row int) string {
 				runes := []rune(lines[row])
@@ -454,10 +458,14 @@ func TestFormatTextTierHeaderBarAndScorePrecision(t *testing.T) {
 				}
 				return strings.TrimSpace(string(runes[30:]))
 			}
-			if !strings.Contains(right(1), strings.ToUpper(string(tc.tier))) || !strings.Contains(right(1), formatScore(tc.score)+"/100") {
-				t.Errorf("tier and score not on side row 1: %q", lines[1])
+			badge := strings.ToUpper(string(tc.tier))
+			if !strings.Contains(right(1), badge) || !strings.Contains(right(1), formatScore(tc.score)+"/100") || !strings.Contains(right(1), tc.mood) {
+				t.Errorf("tier, score, and mood not on side row 1: %q", lines[1])
 			}
-			if !strings.HasPrefix(right(2), "█") || len([]rune(right(2))) != 44 {
+			if got := runeLen(lines[1][:strings.Index(lines[1], badge)]); got != 30 {
+				t.Errorf("header begins at rune %d, want 30", got)
+			}
+			if got := right(2); !strings.HasPrefix(got, "█") || runeLen(got) != 44 {
 				t.Errorf("bar not on side row 2: %q", lines[2])
 			}
 			if right(3) != "" {
@@ -465,16 +473,6 @@ func TestFormatTextTierHeaderBarAndScorePrecision(t *testing.T) {
 			}
 			if !strings.Contains(right(4), "No changes") || !strings.Contains(right(5), "No dependents, no findings.") {
 				t.Errorf("actions and summary not on side rows 4 and 5: %q / %q", lines[4], lines[5])
-			}
-			if got := len([]rune(bar)); got != 44 {
-				t.Errorf("score bar has %d runes, want 44", got)
-			}
-			wantScore := "84.6/100"
-			if tc.score != 84.6 {
-				wantScore = strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.1f/100", tc.score), ".0/100"), "")
-			}
-			if !strings.Contains(out, wantScore) {
-				t.Errorf("missing score %q: %s", wantScore, out)
 			}
 		})
 	}
@@ -708,8 +706,8 @@ func TestFormatTextColorDoesNotChangeLayout(t *testing.T) {
 	score := &analyzer.PlanScore{Overall: analyzer.RiskScore{Tier: analyzer.TierCritical, Score: 90}, ResourceScores: []analyzer.ResourceRiskScore{{Address: "aws_db_instance.p", Action: parser.ActionDelete, Tier: analyzer.TierCritical, Score: 90}}}
 	plain := FormatText(ast, score, nil, nil, false, false)
 	colored := FormatText(ast, score, nil, nil, false, true)
-	if !strings.Contains(colored, "\x1b[31mdelete") || !strings.Contains(colored, "\x1b[31m") || !strings.Contains(colored, "\x1b[2m") {
-		t.Fatalf("ANSI tier, action, or dim styling missing: %q", colored)
+	if !strings.Contains(colored, "\x1b[31mdelete") || !strings.Contains(colored, "\x1b[31m") || !strings.Contains(colored, "\x1b[2m") || !strings.Contains(colored, "\x1b[1maws_db_instance.p\x1b[0m") {
+		t.Fatalf("ANSI tier, action, dim, or bold address styling missing: %q", colored)
 	}
 	if got := stripANSI(colored); got != plain {
 		t.Fatalf("color changed layout\nplain:\n%s\ncolored without ANSI:\n%s", plain, got)
@@ -726,6 +724,14 @@ func TestFormatTextColorDoesNotChangeLayout(t *testing.T) {
 }
 
 func TestFormatTextColorRoles(t *testing.T) {
+	for _, tier := range []analyzer.RiskTier{analyzer.TierLow, analyzer.TierMedium, analyzer.TierHigh, analyzer.TierCritical} {
+		colored := renderHeader(tier, 50, "1 update", "Summary", true)
+		for _, row := range tierArt(tier) {
+			if row = strings.TrimRight(row, " "); row != "" && !strings.Contains(colored, tierStyle(tier, row, true)) {
+				t.Errorf("%s spiral row is not entirely tier-colored: %q", tier, row)
+			}
+		}
+	}
 	ast := &parser.PlanAST{Changes: []parser.ResourceChange{
 		{Address: "aws_db_instance.primary", Type: "aws_db_instance", Action: parser.ActionDelete},
 		{Address: "aws_instance.replace", Type: "aws_instance", Action: parser.ActionReplace},
@@ -749,9 +755,9 @@ func TestFormatTextColorRoles(t *testing.T) {
 	out := FormatText(ast, score, blast, narr, false, true)
 	for _, want := range []string{
 		"\x1b[31mdelete", "\x1b[93mreplace", "\x1b[33mupdate", "\x1b[32mcreate",
-		"\x1b[31m████", "\x1b[2m░", "\x1b[2mFell over.",
+		"\x1b[31m████", "\x1b[2m░", "\x1b[2mOut of control.",
 		"\x1b[93mhigh\x1b[0m", "\x1b[32mfix:\x1b[0m Fix content.",
-		"\x1b[2mRULE-1\x1b[0m", "\x1b[2maffects  \x1b[0maws_lambda_function:",
+		"\x1b[1maws_db_instance.primary\x1b[0m", "\x1b[2mRULE-1\x1b[0m", "\x1b[2maffects  \x1b[0maws_lambda_function:",
 		"\x1b[2mthen     \x1b[0maws_sqs_queue:", "\x1b[32mnext:\x1b[0m", "\x1b[2m1 low-risk change hidden, use -v to show\x1b[0m",
 		"    Narrative text.",
 	} {
@@ -764,16 +770,54 @@ func TestFormatTextColorRoles(t *testing.T) {
 	}
 }
 
-func TestFormatTextLongSummaryContinuesBesideAndBelowArt(t *testing.T) {
-	score := &analyzer.PlanScore{
-		Overall:          analyzer.RiskScore{Tier: analyzer.TierHigh, Score: 60},
-		Findings:         make([]analyzer.Finding, 10000),
-		UnevaluatedRules: make([]config.UnevaluatedRule, 10000),
-	}
-	out := FormatText(&parser.PlanAST{}, score, nil, nil, false, false)
-	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if !strings.Contains(lines[5], "10000 policy findings") || !strings.Contains(lines[6], "evaluated") {
-		t.Fatalf("wrapped summary did not occupy side rows 5 and 6:\n%s", out)
+func TestFormatTextHeaderSummaryOverflow(t *testing.T) {
+	for _, tier := range []analyzer.RiskTier{analyzer.TierLow, analyzer.TierMedium, analyzer.TierHigh, analyzer.TierCritical} {
+		for _, tc := range []struct{ words, lines int }{{8, 2}, {15, 3}} {
+			t.Run(fmt.Sprintf("%s/%d-lines", tier, tc.lines), func(t *testing.T) {
+				summary := strings.TrimSpace(strings.Repeat("summary ", tc.words))
+				stats := wrapText(summary, 48)
+				if len(stats) != tc.lines {
+					t.Fatalf("test summary wrapped into %d lines, want %d", len(stats), tc.lines)
+				}
+				header := renderHeader(tier, 60, "1 update", summary, false)
+				rows := strings.Split(strings.TrimSuffix(header, "\n"), "\n")
+				artRows := len(tierArt(tier))
+				if tier == analyzer.TierLow || tier == analyzer.TierMedium {
+					if rows[0] != "" || rows[1] == "" {
+						t.Fatalf("%s should begin with exactly one blank row:\n%s", tier, header)
+					}
+				} else if rows[0] == "" {
+					t.Fatalf("%s unexpectedly begins with a blank row:\n%s", tier, header)
+				}
+				remaining := max(0, artRows-6)
+				wantRows := artRows + max(0, tc.lines-1-remaining)
+				if len(rows) != wantRows {
+					t.Fatalf("header has %d rows, want %d:\n%s", len(rows), wantRows, header)
+				}
+				for i, want := range stats {
+					row := 5 + i
+					if row < artRows {
+						runes := []rune(rows[row])
+						if len(runes) <= 30 || strings.TrimSpace(string(runes[30:])) != want {
+							t.Errorf("summary line %d not beside the remaining art row %d: %q", i+1, row, rows[row])
+						}
+					} else if !strings.HasPrefix(rows[row], strings.Repeat(" ", 30)) || strings.TrimPrefix(rows[row], strings.Repeat(" ", 30)) != want {
+						t.Errorf("summary line %d not continued below art at column 31: %q", i+1, rows[row])
+					}
+				}
+				previousBlank := false
+				for i, row := range rows {
+					if strings.TrimRight(row, " ") != row {
+						t.Errorf("row %d has trailing spaces: %q", i+1, row)
+					}
+					blank := row == ""
+					if blank && previousBlank {
+						t.Fatalf("consecutive leading blank rows:\n%s", header)
+					}
+					previousBlank = blank
+				}
+			})
+		}
 	}
 }
 

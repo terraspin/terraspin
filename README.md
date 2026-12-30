@@ -87,13 +87,13 @@ terraspin --no-ai plan.json
 A public SSH rule produces this text output:
 
 ```text
-
-            .-.               CRITICAL  85/100   Fell over.
-            |  '-._           █████████████████████████████████████░░░░░░░
-      ______|      '-._
-     |______|       _.-'      1 create
-            |  _.-'           1 policy finding
-  ----------'-'---------
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  85/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     █████████████████████████████████████░░░░░░░
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     1 create
+      ▀▀▀██████▀▀▀  ▄██▀      1 policy finding
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
   create   aws_security_group.open_ssh_world                       critical 85
            critical SSH is open to the internet.

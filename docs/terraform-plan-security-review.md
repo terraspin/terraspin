@@ -19,13 +19,13 @@ terraspin --no-ai testdata/aws/sg_open_ssh_world/plan.json
 The fixture plan opens SSH (port 22) to `0.0.0.0/0`. Terraspin scores it CRITICAL and reports the matching rule:
 
 ```text
-
-            .-.               CRITICAL  85/100   Fell over.
-            |  '-._           █████████████████████████████████████░░░░░░░
-      ______|      '-._
-     |______|       _.-'      1 create
-            |  _.-'           1 policy finding
-  ----------'-'---------
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  85/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     █████████████████████████████████████░░░░░░░
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     1 create
+      ▀▀▀██████▀▀▀  ▄██▀      1 policy finding
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
   create   aws_security_group.open_ssh_world                       critical 85
            critical SSH is open to the internet.

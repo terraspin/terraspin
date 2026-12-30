@@ -1,10 +1,10 @@
-
-            .-.               CRITICAL  100/100   Fell over.
-            |  '-._           ████████████████████████████████████████████
-      ______|      '-._
-     |______|       _.-'      3 delete   11 update
-            |  _.-'           11 dependents affected
-  ----------'-'---------
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  100/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     ████████████████████████████████████████████
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     3 delete   11 update
+      ▀▀▀██████▀▀▀  ▄██▀      11 dependents affected
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
   delete   aws_db_instance.primary                                critical 100
            affects  aws_lambda_function: direct0, direct1, direct2, direct3,

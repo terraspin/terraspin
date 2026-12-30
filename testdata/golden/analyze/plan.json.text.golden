@@ -1,10 +1,10 @@
-
-            .-.               CRITICAL  100/100   Fell over.
-            |  '-._           ████████████████████████████████████████████
-      ______|      '-._
-     |______|       _.-'      1 delete   1 replace   1 update   1 create
-            |  _.-'           No dependents, no findings.
-  ----------'-'---------
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  100/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     ████████████████████████████████████████████
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     1 delete   1 replace   1 update   1 create
+      ▀▀▀██████▀▀▀  ▄██▀      No dependents, no findings.
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
   delete   aws_db_instance.primary                                critical 100
 

@@ -28,36 +28,8 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 	if tier == "" {
 		tier = analyzer.TierLow
 	}
-	art := tierArt(tier)
-	side := make([]string, len(art))
-	side[1] = tierStyle(tier, strings.ToUpper(string(tier)), color) + "  " + formatScore(score.Overall.Score) + "/100   " + dim(tierMood(tier), color)
-	filled, empty := scoreBarParts(score.Overall.Score)
-	side[2] = tierStyle(tier, filled, color) + dim(empty, color)
-	side[4] = actionSummary(counts)
-	statLines := wrapText(sideSummary(ast, score, blast), 48)
-	if len(statLines) > 0 {
-		side[5] = statLines[0]
-	}
-	if len(statLines) > 1 {
-		side[6] = statLines[1]
-	}
-	var header strings.Builder
-	for i, row := range art {
-		if strings.TrimSpace(row) != "" {
-			artRow := strings.TrimRight(row, " ")
-			row = tierStyle(tier, artRow, color) + strings.Repeat(" ", max(0, 30-runeLen(artRow)))
-		}
-		if runeLen(row) < 30 {
-			row += strings.Repeat(" ", 30-runeLen(row))
-		}
-		writeTextLine(&header, row+side[i])
-	}
-	if len(statLines) > 2 {
-		for _, line := range statLines[2:] {
-			writeTextLine(&header, strings.Repeat(" ", 30)+line)
-		}
-	}
-	appendSection(&header)
+	header := renderHeader(tier, score.Overall.Score, actionSummary(counts), sideSummary(ast, score, blast), color)
+	sections = append(sections, strings.TrimSuffix(header, "\n"))
 
 	findingsByAddress := make(map[string][]analyzer.Finding)
 	for _, finding := range score.Findings {
@@ -123,27 +95,68 @@ func FormatText(ast *parser.PlanAST, score *analyzer.PlanScore, blast map[string
 	return strings.Join(sections, "\n\n") + "\n"
 }
 
+func renderHeader(tier analyzer.RiskTier, score float64, actions, summary string, color bool) string {
+	art := tierArt(tier)
+	side := make([]string, len(art))
+	side[1] = tierStyle(tier, strings.ToUpper(string(tier)), color) + "  " + formatScore(score) + "/100   " + dim(tierMood(tier), color)
+	filled, empty := scoreBarParts(score)
+	side[2] = tierStyle(tier, filled, color) + dim(empty, color)
+	side[4] = actions
+	statLines := wrapText(summary, 48)
+	nextLine := 0
+	if len(statLines) > 0 {
+		side[5] = statLines[0]
+		nextLine = 1
+	}
+	for row := 6; row < len(side) && nextLine < len(statLines); row++ {
+		side[row] = statLines[nextLine]
+		nextLine++
+	}
+
+	var header strings.Builder
+	for i, row := range art {
+		if strings.TrimSpace(row) != "" {
+			artRow := strings.TrimRight(row, " ")
+			row = tierStyle(tier, artRow, color) + strings.Repeat(" ", max(0, 30-runeLen(artRow)))
+		}
+		if runeLen(row) < 30 {
+			row += strings.Repeat(" ", 30-runeLen(row))
+		}
+		writeTextLine(&header, row+side[i])
+	}
+	for _, line := range statLines[nextLine:] {
+		writeTextLine(&header, strings.Repeat(" ", 30)+line)
+	}
+	return header.String()
+}
+
 func tierArt(tier analyzer.RiskTier) []string {
 	switch tier {
 	case analyzer.TierLow:
-		return []string{"           ||", "           ||", "    .------''------.", "    '-._        _.-'", "        '-.  .-'", "           \\/", "  ------------------"}
+		return []string{"", "", "      ▄   ▄██████▄", "      █  ▀██▄▄  ███", "      ▀█▄▄    ▄▄██▀", "         ▀▀▀▀▀▀▀▀"}
+	case analyzer.TierMedium:
+		return []string{"", "       ▄▄▀▀", "     ▄█  ▄██▀▀▀███▄", "     █▄  ██▄▄▄▄  ███", "     ▀█▄▄ ▀▀▀▀  ▄██▀", "       ▀▀██████▀▀▀"}
+	case analyzer.TierHigh:
+		return []string{"        ▄▄▄▄▄▄▄▄▄▄", "     ▄██▀▀▀    ▀▀▀██▄", "    ██▀  ▄██▀▀▀███▄ ▀█▄", "    ██   ██▄▄▄▄  ███ ██", "    ▀██▄  ▀▀▀▀  ▄██▀ █▀", "      ▀▀▀███████▀▀  ▀"}
 	case analyzer.TierCritical:
-		return []string{"", "            .-.", "            |  '-._", "      ______|      '-._", "     |______|       _.-'", "            |  _.-'", "  ----------'-'---------"}
+		return []string{"        ▄▄▄▄▄▄▄▄▄▄▄▄", "     ▄██▀▀▀      ▀▀▀██▄▄", "   ▄██▀  ▄██▀▀▀███▄  ▀███", "   ███  ▀██▄▄▄▄  ███   ██", "    ▀██▄  ▀▀▀▀  ▄██▀  ▄██", "      ▀▀▀██████▀▀▀  ▄██▀", "        ▄▄▄▄▄▄▄▄▄█▀▀▀"}
 	default:
-		return []string{"                 //", "       _        //", "      / ''--.._//", "     /         ''--._", "     '-._        _.-'", "  ( (    \\  _.-'   ) )", "  --------\\/----------"}
+		return tierArt(analyzer.TierHigh)
 	}
 }
 
 func tierMood(tier analyzer.RiskTier) string {
 	switch tier {
 	case analyzer.TierLow:
-		return "Spinning steady."
+		return "Spinning slowly."
 	case analyzer.TierMedium:
-		return "Wobbling."
+		return "Picking up speed."
+	case analyzer.TierHigh:
+		return "Spinning fast."
 	case analyzer.TierCritical:
-		return "Fell over."
+		return "Out of control."
 	default:
-		return "Wobbling hard."
+		return "Spinning fast."
 	}
 }
 
@@ -239,6 +252,13 @@ func dim(value string, color bool) string {
 	return value
 }
 
+func bold(value string, color bool) string {
+	if color && value != "" {
+		return "\x1b[1m" + value + "\x1b[0m"
+	}
+	return value
+}
+
 func renderResource(b *strings.Builder, rs analyzer.ResourceRiskScore, findings []analyzer.Finding, blast *analyzer.BlastRadius, verbose, color bool) {
 	address := cleanText(rs.Address)
 	action := cleanText(string(rs.Action))
@@ -247,9 +267,9 @@ func renderResource(b *strings.Builder, rs analyzer.ResourceRiskScore, findings 
 	actionField := actionStyle(action, fmt.Sprintf("%-9s", action), color)
 	if leftWidth+runeLen(risk) <= 78 {
 		padding := strings.Repeat(" ", 78-leftWidth-runeLen(risk))
-		writeTextLine(b, "  "+actionField+address+padding+tierStyle(rs.Tier, risk, color))
+		writeTextLine(b, "  "+actionField+bold(address, color)+padding+tierStyle(rs.Tier, risk, color))
 	} else {
-		writeTextLine(b, "  "+actionField+address)
+		writeTextLine(b, "  "+actionField+bold(address, color))
 		writeTextLine(b, strings.Repeat(" ", 11)+tierStyle(rs.Tier, risk, color))
 	}
 	for _, finding := range findings {
