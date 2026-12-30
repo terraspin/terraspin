@@ -196,6 +196,28 @@ match:
     protocols: [tcp]
 ```
 
+For example, this custom rule checks public Lightsail SSH. All paths use the same `port_info[*]` element, so a public CIDR on a different port entry does not match:
+
+```yaml
+rules:
+  - id: lightsail-public-ssh
+    severity: critical
+    description: Lightsail SSH is open to the internet.
+    remediation: Restrict cidrs to trusted IP ranges.
+    match:
+      resource_type_pattern: aws_lightsail_instance_public_ports
+      attribute_path: port_info[*].cidrs
+      contains: 0.0.0.0/0
+      port_range:
+        from: port_info[*].from_port
+        to: port_info[*].to_port
+        protocol: port_info[*].protocol
+        port: 22
+        protocols: [tcp]
+```
+
+The narrower `from_port == 22` form (using `attribute_path_2` and `value_2: 22`) matches only ranges that start at port 22, so it misses a range such as `0-65535`. `port_range` matches any range containing TCP/22, including `0-65535`.
+
 ### Wildcard correlation
 
 Wildcard paths in `attribute_path` and `port_range` must share the same prefix before `[*]`, so all port-range conditions match the same list element. The `port_range` condition cannot be combined with `attribute_path_2`. For legacy `attribute_path` and `attribute_path_2`, different wildcard prefixes, or a wildcard on only one path, are evaluated independently.
