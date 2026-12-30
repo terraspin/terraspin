@@ -87,11 +87,20 @@ terraspin --no-ai plan.json
 A public SSH rule produces this text output:
 
 ```text
-Overall Risk  CRITICAL (score: 85)
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  85/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     █████████████████████████████████████░░░░░░░
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     1 create
+      ▀▀▀██████▀▀▀  ▄██▀      1 policy finding
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
-──── Policy findings ─────────────────────────────────────────
+  create   aws_security_group.open_ssh_world                       critical 85
+           critical SSH is open to the internet.
+                    fix: Restrict SSH access to trusted CIDR ranges.
+                    AWS-SG-001
 
-  [CRITICAL] AWS-SG-001 aws_security_group.open_ssh_world: SSH is open to the internet.
+  next: fix the finding above and plan again
 ```
 
 Disable an individual built-in rule in `.terraspin.yml`:

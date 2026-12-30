@@ -36,6 +36,14 @@ func TestCLIGolden(t *testing.T) {
 			})
 		}
 	}
+	for _, fixture := range []string{"aws/rds_insecure/plan.json", "aws/sg_no_inline_ingress/plan.json"} {
+		relative := strings.TrimPrefix(filepath.ToSlash(filepath.Dir(fixture)), "aws/")
+		name := "aws-" + strings.ReplaceAll(relative, "/", "-")
+		t.Run("analyze/"+name+"/text", func(t *testing.T) {
+			goldenOutput(t, repoRoot, filepath.Join("analyze", name+".text"), runGoldenCLI(t, binary, "--no-ai", filepath.Join(repoRoot, "testdata", fixture)))
+		})
+	}
+
 	sshFixture := filepath.Join(repoRoot, "testdata", "aws", "sg_open_ssh_world", "plan.json")
 	for _, format := range []string{"text", "json", "markdown"} {
 		t.Run("analyze/aws-sg_open_ssh_world/"+format, func(t *testing.T) {
@@ -50,6 +58,61 @@ func TestCLIGolden(t *testing.T) {
 				filepath.Join(repoRoot, "testdata", "plan_with_sensitive_collections_a.json"),
 				filepath.Join(repoRoot, "testdata", "plan_with_sensitive_collections_b.json"),
 			))
+		})
+	}
+}
+
+func TestCLITextFixturesHaveCleanWhitespace(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(t.TempDir(), "terraspin")
+	build := exec.Command("go", "build", "-o", binary, ".")
+	build.Dir = filepath.Join(repoRoot, "cmd", "terraspin")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build CLI: %v\n%s", err, output)
+	}
+
+	dataDir := filepath.Join(repoRoot, "testdata")
+	var fixtures []string
+	if err := filepath.WalkDir(dataDir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || filepath.Ext(path) != ".json" {
+			return nil
+		}
+		rel, err := filepath.Rel(dataDir, path)
+		if err != nil {
+			return err
+		}
+		isPlan := filepath.Base(path) == "plan.json" || filepath.Dir(rel) == "." && strings.HasPrefix(filepath.Base(path), "plan") || filepath.Base(path) == "hostile_address_plan.json"
+		if isPlan {
+			fixtures = append(fixtures, path)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, fixture := range fixtures {
+		t.Run(filepath.Base(filepath.Dir(fixture))+"/"+filepath.Base(fixture), func(t *testing.T) {
+			output := runGoldenCLI(t, binary, "--no-ai", fixture)
+			if strings.HasSuffix(string(output), "\n\n") {
+				t.Fatal("text output ends with a blank line")
+			}
+			lines := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n")
+			previousBlank := false
+			for i, line := range lines {
+				if strings.TrimRight(line, " \t") != line {
+					t.Errorf("line %d has trailing whitespace: %q", i+1, line)
+				}
+				blank := line == ""
+				if blank && previousBlank {
+					t.Fatalf("two consecutive blank lines in output:\n%s", output)
+				}
+				previousBlank = blank
+			}
 		})
 	}
 }

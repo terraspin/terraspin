@@ -319,6 +319,24 @@ func TestHandleGetRiskSummary_returnsJSON(t *testing.T) {
 	}
 }
 
+func TestMCPRollbackOutputsDoNotSuggestUnsafeRecovery(t *testing.T) {
+	planJSON := `{"format_version":"1.2","resource_changes":[{"address":"aws_db_instance.p","mode":"managed","type":"aws_db_instance","name":"p","provider_name":"aws","change":{"actions":["delete"],"before":{"engine":"postgres"},"after":null}}]}`
+	for name, handler := range map[string]server.ToolHandlerFunc{"analyze_plan": handleAnalyzePlan, "suggest_rollback": handleSuggestRollback} {
+		req := mcp.CallToolRequest{}
+		req.Params.Arguments = map[string]any{"plan_json": planJSON}
+		result, err := handler(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := result.Content[0].(mcp.TextContent).Text
+		for _, unsafe := range []string{"destroy -target", "previous.tfvars", "state push"} {
+			if strings.Contains(text, unsafe) {
+				t.Errorf("%s contains unsafe rollback suggestion %q", name, unsafe)
+			}
+		}
+	}
+}
+
 func TestHandleSuggestRollback_hasRecoverySteps(t *testing.T) {
 	planJSON := `{
 		"format_version": "1.2",
@@ -364,8 +382,8 @@ func TestHandleSuggestRollback_hasRecoverySteps(t *testing.T) {
 	if !strings.Contains(text, "Rollback Strategy") {
 		t.Error("missing rollback header")
 	}
-	if !strings.Contains(text, "Restore deleted") {
-		t.Error("missing delete recovery section")
+	if !strings.Contains(text, "Reverting configuration does not restore deleted data") {
+		t.Error("missing safe deleted-data recovery guidance")
 	}
 	if !strings.Contains(text, "aws_s3_bucket.logs") {
 		t.Error("missing resource in create section")

@@ -19,12 +19,20 @@ terraspin --no-ai testdata/aws/sg_open_ssh_world/plan.json
 The fixture plan opens SSH (port 22) to `0.0.0.0/0`. Terraspin scores it CRITICAL and reports the matching rule:
 
 ```text
-Overall Risk  CRITICAL (score: 85)
+        ▄▄▄▄▄▄▄▄▄▄▄▄
+     ▄██▀▀▀      ▀▀▀██▄▄      CRITICAL  85/100   Out of control.
+   ▄██▀  ▄██▀▀▀███▄  ▀███     █████████████████████████████████████░░░░░░░
+   ███  ▀██▄▄▄▄  ███   ██
+    ▀██▄  ▀▀▀▀  ▄██▀  ▄██     1 create
+      ▀▀▀██████▀▀▀  ▄██▀      1 policy finding
+        ▄▄▄▄▄▄▄▄▄█▀▀▀
 
-──── Policy findings ─────────────────────────────────────────
+  create   aws_security_group.open_ssh_world                       critical 85
+           critical SSH is open to the internet.
+                    fix: Restrict SSH access to trusted CIDR ranges.
+                    AWS-SG-001
 
-  [CRITICAL] AWS-SG-001 aws_security_group.open_ssh_world: SSH is open to the internet.
-  Fix: Restrict SSH access to trusted CIDR ranges.
+  next: fix the finding above and plan again
 ```
 
 `--no-ai` guarantees a rule-based run: no LLM request is made and nothing is sent anywhere. Output is available as text, JSON, or Markdown with `--format`.
@@ -86,7 +94,7 @@ Blast radius counts resources whose root-module expression references depend on 
 terraspin --no-ai testdata/plan_blast_fanout.json
 ```
 
-In this fixture, deleting `aws_db_instance.primary` reports `Blast radius: 9 resources affected` followed by the affected addresses.
+In this fixture, the header reports 11 unique dependents across deleted resources. The `aws_db_instance.primary` row lists six direct dependents with `affects` and three transitive dependents with `then`.
 
 ## How do I let an AI assistant analyze plans?
 

@@ -69,7 +69,7 @@ func main() {
 	flag.StringVar(&llmProvider, "llm", "claude", "LLM provider: bedrock|claude|openai|ollama")
 	flag.StringVar(&llmModel, "model", "", "LLM model name (provider default if empty)")
 	flag.StringVar(&ollamaHost, "ollama-host", "http://localhost:11434", "Ollama host URL")
-	flag.BoolVar(&verbose, "v", false, "show all risk tiers including medium and low")
+	flag.BoolVar(&verbose, "v", false, "show low-risk changes and complete dependent lists")
 	flag.StringVar(&configPath, "config", ".terraspin.yml", "config file path")
 	flag.BoolVar(&postComment, "post-comment", false, "post analysis as PR/MR comment")
 	flag.Usage = printUsage
@@ -141,6 +141,13 @@ func main() {
 		}
 	}
 
+	color := false
+	if format == "text" {
+		if stdout, statErr := os.Stdout.Stat(); statErr == nil {
+			color = terminalColorEnabled(stdout.Mode(), os.Getenv("NO_COLOR"), os.Getenv("TERM"), postComment)
+		}
+	}
+
 	var output string
 	switch format {
 	case "json":
@@ -153,9 +160,22 @@ func main() {
 	case "markdown":
 		output = formatter.FormatMarkdown(ast, score, blast, narr)
 	default:
-		output = formatter.FormatText(ast, score, blast, narr, verbose)
+		textNarr := narr
+		if narr != nil && narr.Provider == "llm" {
+			copy := *narr
+			copy.Provider = llmProvider
+			if cfg.LLM != nil && cfg.LLM.Provider != "" {
+				copy.Provider = cfg.LLM.Provider
+			}
+			textNarr = &copy
+		}
+		output = formatter.FormatText(ast, score, blast, textNarr, verbose, color)
 	}
-	fmt.Println(output)
+	if format == "json" || format == "markdown" {
+		fmt.Println(output)
+	} else {
+		fmt.Print(output)
+	}
 
 	if postComment {
 		postToCI(score, output, narr)
@@ -172,6 +192,10 @@ func main() {
 			os.Exit(exitCode)
 		}
 	}
+}
+
+func terminalColorEnabled(mode os.FileMode, noColor, term string, postComment bool) bool {
+	return !postComment && mode&os.ModeCharDevice != 0 && noColor == "" && term != "dumb"
 }
 
 func printUsage() {
@@ -192,7 +216,7 @@ Flags (analyze):
   --llm string         LLM provider: bedrock|claude|openai|ollama (default "claude")
   --model string       LLM model name (provider default if empty)
   --ollama-host string Ollama host URL (default "http://localhost:11434")
-  -v                   show all risk tiers including medium and low
+  -v                   show low-risk changes and complete dependent lists
   --config string      config file path (default ".terraspin.yml")
   --post-comment       post analysis as PR/MR comment
 

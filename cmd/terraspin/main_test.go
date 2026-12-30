@@ -18,6 +18,30 @@ import (
 	"github.com/terraspin/terraspin/internal/parser"
 )
 
+func TestTerminalColorEnabled(t *testing.T) {
+	tests := []struct {
+		name        string
+		mode        os.FileMode
+		noColor     string
+		term        string
+		postComment bool
+		want        bool
+	}{
+		{name: "terminal", mode: os.ModeCharDevice, want: true},
+		{name: "pipe", mode: 0, want: false},
+		{name: "NO_COLOR", mode: os.ModeCharDevice, noColor: "1", want: false},
+		{name: "dumb terminal", mode: os.ModeCharDevice, term: "dumb", want: false},
+		{name: "PR comment", mode: os.ModeCharDevice, postComment: true, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := terminalColorEnabled(tt.mode, tt.noColor, tt.term, tt.postComment); got != tt.want {
+				t.Errorf("terminalColorEnabled() = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestBuildRuleNarrativeFormatsIncludedDependents(t *testing.T) {
 	for _, count := range []int{1, 2, 5, 6, 20} {
 		t.Run(fmt.Sprintf("%d", count), func(t *testing.T) {
